@@ -20,6 +20,11 @@ public class Settings
     public int LastPosition { get; set; }
     public int Volume { get; set; } = 40; // On this computer.
     public DateTime AgeSaid { get; set; } // When juke last said that it is old.
+    public string Favourite { get; set; } = ""; // One of the crew, or empty for another one each time.
+    public bool Calm { get; set; }
+    public bool MediaKeys { get; set; } = true;
+    public bool PlayAtStart { get; set; }
+    public string Loudness { get; set; } = ""; // Empty: never chosen here.
 }
 
 public static class Store

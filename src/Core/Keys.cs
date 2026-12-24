@@ -11,6 +11,7 @@ public partial class App
     void OnMouse(Screen.Input at)
     {
         if (scene == Scene.Open) { Skip(); return; }
+        if (at.Wheel != 0 && menu && scene == Scene.Main && solo < 0 && Roomy) { OnMenuKey(at.Wheel > 0 ? ConsoleKey.UpArrow : ConsoleKey.DownArrow); return; }
         if (at.Wheel != 0) { if (scene == Scene.Main && solo < 0 && Roomy) row = Math.Clamp(row - Math.Sign(at.Wheel) * 3, 0, Math.Max(0, RowCount - 1)); return; }
         if (solo >= 0) { if (now - soloAt > 450) solo = -1; return; }
         if (help) { help = false; return; }
@@ -54,6 +55,7 @@ public partial class App
         }
         if (help) { help = false; return; }
         if (typing) { OnTyped(key, ch); return; }
+        if (menu && Roomy && OnMenuKey(key, ch)) return;
         if (key == ConsoleKey.Enter && FixTrouble()) return;
 
         var most = Math.Max(0, RowCount - 1);
@@ -68,7 +70,7 @@ public partial class App
             case ConsoleKey.RightArrow: OpenTab(tab + 1); return;
             case ConsoleKey.LeftArrow: OpenTab(tab - 1); return;
             case ConsoleKey.Enter: if (Inviting) MakeApp(); else if (row < RowCount) RowAt(row).Go(); return;
-            case ConsoleKey.Escape: if (Inviting) OpenTab(0); else if (opened != null) (opened, row) = (null, openedRow); return;
+            case ConsoleKey.Escape: if (Inviting) OpenTab(0); else if (opened != null) (opened, row) = (null, openedRow); else menu = Roomy; return;
         }
         switch (char.ToLowerInvariant(ch))
         {
@@ -86,7 +88,7 @@ public partial class App
             case '/': OpenTab(3); (query, results) = ("", null); break;
             case '?': help = Roomy; break;
             case 'm': settings.Crew = !settings.Crew; Say(settings.Crew ? Crew || !Roomy ? "Crew is back" : "The crew needs a bigger window" : "Crew hidden"); Remember(); break;
-            case 't': theme = Theme.All[(Array.IndexOf(Theme.All, theme) + 1) % 3]; settings.Look = theme.Name; Remember(); break;
+            case 't': Wear(Theme.All[(Array.IndexOf(Theme.All, theme) + 1) % 3]); Remember(); break;
             case 'o': OpenInSpotify(); break;
             case 'k' when soloist.Health == Health.NoKey: GiveKey(); break;
             case 'q': Leave(); break;
@@ -147,7 +149,7 @@ public partial class App
 
     void OpenTab(int next)
     {
-        (tab, row, opened, eager) = (Mod(next, Tabs.Length), 0, null, false);
+        (tab, row, opened, eager, menu) = (Mod(next, Tabs.Length), 0, null, false, false);
         typing = tab == 3 && !NoApp;
         if (tab == 2 && likes.Total < 0) More(likes, null);
         if (tab == 4 && !NoApp) FindDevices();
@@ -234,7 +236,7 @@ public partial class App
     {
         if (key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow) theme = Theme.All[Mod(Array.IndexOf(Theme.All, theme) + (key == ConsoleKey.RightArrow ? 1 : -1), 3)];
         else if (ch is >= '1' and <= '3') theme = Theme.All[ch - '1'];
-        else if (key == ConsoleKey.Enter) { settings.Look = theme.Name; Remember(); AfterLook(); }
+        else if (key == ConsoleKey.Enter) { Wear(theme); Remember(); AfterLook(); }
         else if (ch == ' ') PlayPause();
     }
 

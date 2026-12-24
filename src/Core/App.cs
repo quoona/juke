@@ -24,13 +24,13 @@ public partial class App
     readonly Music sample = new() { Track = new("", "A song goes here", "The artist", "The album", "", 200_000, ""), ContextName = "one of your playlists" };
     readonly Spotify spotify = new();
     readonly Soloist soloist;
-    readonly int guide = Random.Shared.Next(6); // Picked anew for each opening, it walks you in.
+    int guide; // It walks you in: your favourite, or another one for each opening.
 
     Theme theme;
     Scene scene;
     double now, sceneStart, loaded, loadedAt = Never;
     int age; // In days, when it is time to say so.
-    bool quit, moving; // moving: the page itself slides, so no album art for now.
+    bool quit, signedOut, moving; // moving: the page itself slides, so no album art for now.
     string title = "";
 
     // The list.
@@ -67,6 +67,9 @@ public partial class App
         soloist = new Soloist(Post);
         seats = oldSeats = home;
         theme = Array.Find(Theme.All, t => t.Name == settings.Look) ?? Theme.Pandan;
+        guide = Favourite >= 0 ? Favourite : Random.Shared.Next(6);
+        Reseat(Never);
+        if (Levels.Contains(settings.Loudness)) soloist.Loudness = settings.Loudness;
         spotify.ClientId = clientId = settings.ClientId;
         if (settings.LastTrack != null) (music.Track, music.ContextUri, music.ContextName, music.Position) = (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition);
         soloist.Volume = music.Volume = settings.Volume;
@@ -121,18 +124,19 @@ public partial class App
 
     void Post(Action act) { posts.Enqueue(act); wake.Set(); }
 
-    public void Run()
+    // True when the account on this computer is to be forgotten.
+    public bool Run()
     {
         Listen();
         scene = !settings.PlayerReady ? Scene.Welcome : SignedOut ? Scene.Login : settings.Look == "" ? Scene.Pick : Scene.Open;
         if (scene == Scene.Open && Store.Age >= 90 && DateTime.UtcNow - settings.AgeSaid > TimeSpan.FromDays(7)) age = Store.Age;
         soloist.KeepTrying = Setup;
+        startPlay = settings.PlayAtStart && scene == Scene.Open;
         sample.Position = 60_000;
         sample.Play(true);
         _ = Task.Run(soloist.RunAsync);
         if (scene is Scene.Open or Scene.Pick) FirstLoad();
-        // macOS gives the media keys only to apps with a window.
-        using var media = Store.Pretend || Mac.On ? null : new MediaKeys(key => Post(() => OnMedia(key)));
+        HoldKeys();
         using var hangup = Mac.On ? PosixSignalRegistration.Create(PosixSignal.SIGHUP, End) : null;
         using var term = Mac.On ? PosixSignalRegistration.Create(PosixSignal.SIGTERM, End) : null;
         // Ctrl+C while Soloist asks for its key is meant for Soloist.
@@ -163,9 +167,11 @@ public partial class App
         finally
         {
             Remember();
+            media?.Dispose();
             soloist.Close();
             Screen.Close();
         }
+        return signedOut;
 
         // The terminal is closing: the player must not go on without a window.
         void End(PosixSignalContext signal) { signal.Cancel = true; Post(() => quit = true); }

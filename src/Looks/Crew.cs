@@ -93,7 +93,7 @@ public partial class App
     bool Winks(int who) => now >= WinkAt && now < WinkAt + Wink && who == (int)(Hash(Math.Floor(now / Turn) + 0.5) * 6);
     double NextWink => now < WinkAt ? WinkAt - now : now < WinkAt + Wink ? WinkAt + Wink - now : Turn - now % Turn;
 
-    int Beat(int who) => (int)(now / Sprites.Tempo[who] / (music.Volume > 0 ? 1 : 2) + who * 0.4);
+    int Beat(int who) => (int)(now / Sprites.Tempo[who] / (music.Volume > 0 ? 1 : 2) / (settings.Calm ? 2.5 : 1) + who * 0.4);
     static int WidthOf(int who) => Sprites.Band[who][0][0].Length;
 
     Seat Play(int who, double middle, int feet, int scale = 1)
@@ -144,6 +144,7 @@ public partial class App
 
     void Notes(double x, double py, int color, int seed, int scale = 1, int rise = 9)
     {
+        if (settings.Calm) return;
         for (var i = 0; i < (rise < 8 ? 1 : 2); i++)
         {
             var life = (now / 2600 + seed * 0.37 + i * 0.5) % 1;
@@ -189,8 +190,17 @@ public partial class App
         return places;
     }
 
-    // Shuffle sends everyone to somebody else's place, turning it off brings them home.
-    void Reseat(double at) => (oldSeats, seats, mixAt) = (seats, [.. home.Select(place => music.Shuffle ? (place + 3) % 6 : place)], at);
+    // Shuffle sends everyone to somebody else's place, turning it off brings them home. A favourite always gets the middle.
+    void Reseat(double at)
+    {
+        int[] places = [.. home.Select(place => music.Shuffle ? (place + 3) % 6 : place)];
+        if (Favourite >= 0)
+        {
+            var (its, there) = (Array.IndexOf(Night ? Cabin : theme == Theme.Sunrise ? SkyCast : StageCast, Favourite), Array.IndexOf(places, Night ? 5 : theme == Theme.Sunrise ? 2 : 4));
+            (places[its], places[there]) = (places[there], places[its]);
+        }
+        (oldSeats, seats, mixAt) = (seats, places, at);
+    }
     double MixT => Math.Clamp((now - mixAt) / MixTime, 0, 1);
 
     void Troupe(int[] cast, Func<int[], Place[]> places, int away)
@@ -234,7 +244,7 @@ public partial class App
     void Record(int x, int py, int size = 22)
     {
         var (since, r, t) = (now - Math.Max(changed, stopped), R(size * 0.41), SwapT);
-        var (sleeve, tone, turn) = (Still ? 1 - Ease(since / 400) : Ease((now - changed - 150) / 500), ToneOf(music.Track), Still ? 0 : Tick(130) * 0.32);
+        var (sleeve, tone, turn) = (Still ? 1 - Ease(since / 400) : Ease((now - changed - 150) / 500), ToneOf(music.Track), Still ? 0 : Tick(settings.Calm ? 400 : 130) * 0.32);
         if (t < Swap && rewind && theme != Theme.Pandan) { sleeve = 1; if (t < 900) turn = -Tick(45) * 0.32; }
         else if (t < Swap)
         {
@@ -377,16 +387,16 @@ public partial class App
         if (typing) return [("Enter", "play", () => Press(ConsoleKey.Enter)), ("↑ ↓", "choose", () => Press(ConsoleKey.DownArrow)), ("Esc", "close", () => Press(ConsoleKey.Escape))];
         (string, string, Action) Key(string key, string name) => (key, name, () => Press(key == "Space" ? ' ' : char.ToLowerInvariant(key[0])));
         List<(string, string, Action)> all = [Key("Space", music.Playing ? "pause" : "play"), Key("N", "next"), Key("B", "back"), Key("/", "search"), Key("A", "queue"), Key("L", liked == true ? "unlike" : "like"),
-            Key("M", settings.Crew ? "hide crew" : "show crew"), Key("O", "open in Spotify"), Key("?", "all keys")];
+            Key("M", settings.Crew ? "hide crew" : "show crew"), Key("O", "open in Spotify"), Key("?", "all keys"), ("Esc", !menu ? "settings" : theme == Theme.Pandan ? "close settings" : "close", () => (menu, sure) = (!menu, false))];
         if (settings.Crew && !Crew) all.RemoveAt(6);
         return all;
     }
 
-    // What does not fit is left out, but never the last one: it shows all the others.
+    // What does not fit is left out, but never the last two: they show all the others.
     List<(string Key, string Name, Action Press)> Hints(int room, Func<string, int> size)
     {
         var all = Hints();
-        while (all.Count > 1 && all.Sum(h => size(h.Key + h.Name)) > room) all.RemoveAt(all.Count - 2);
+        while (all.Count > 2 && all.Sum(h => size(h.Key + h.Name)) > room) all.RemoveAt(all.Count - 3);
         return all;
     }
 

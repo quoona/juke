@@ -161,6 +161,8 @@ public partial class App
 
     void Keep()
     {
+        PlayFirst();
+        if (now > loudAt) NewPlayer();
         if (netDown && !asking && now > tryAt) Probe();
         // Another device has no line to here, so juke asks. Rarely: Spotify counts every question.
         if (!soloist.Here && CanAsk && now > lookAt) Look();

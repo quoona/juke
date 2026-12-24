@@ -89,7 +89,8 @@ public partial class App
         Right(W - 2, floor + 1, Clock(music.Track.Ms), theme.Dim);
         SeekBar(2, floor, w, 1, 2, w);
         var (y, tx) = (floor + 3, 2);
-        for (var i = 0; i < Tabs.Length; i++)
+        if (menu) MenuHead(tx, y, half - 2);
+        else for (var i = 0; i < Tabs.Length; i++)
         {
             var open = i;
             Text(tx, y, Tabs[i], i == tab ? theme.Accent : theme.Dim, i == tab);
@@ -97,8 +98,12 @@ public partial class App
             tx += Tabs[i].Length + 3;
         }
         var top = y + 2;
-        if (tab == 1 && opened != null) Text(3, top++ , Cut(opened.Name, half - 4), theme.Text, true);
-        List(2, top, half - 2, H - 4 - top);
+        if (menu) Menu(2, top, half - 2, H - 4 - top);
+        else
+        {
+            if (tab == 1 && opened != null) Text(3, top++, Cut(opened.Name, half - 4), theme.Text, true);
+            List(2, top, half - 2, H - 4 - top);
+        }
         for (var yy = y; yy < H - 4; yy++) Text(half + 1, yy, "│", theme.Line);
         // Without the crew there is room for a bigger cover, with the title under it.
         var size = Math.Clamp((Crew ? H - 4 - y : H - 8 - y) * 2, 10, Math.Clamp(W - half - 33, 10, Crew ? 40 : 36)) & ~1;

@@ -19,6 +19,7 @@ if (args.Contains("--ws"))
     if (File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "jukecheck.age")) == "old") { Console.Error.WriteLine("error: this version has expired"); return 10; }
     if (File.Exists(Path.Combine(data, "ill"))) { Console.Error.WriteLine("error: no sound device"); return 3; }
     File.WriteAllText(Path.Combine(data, "volume"), args[Array.IndexOf(args, "--initial-volume") + 1]);
+    File.WriteAllText(Path.Combine(data, "loudness"), args.SkipWhile(a => a != "--volume-normalization").Skip(1).FirstOrDefault() ?? "as it was");
     File.WriteAllText(Path.Combine(data, "soloist.pid"), Environment.ProcessId.ToString());
     File.WriteAllText(Path.Combine(data, "ws.port"), Environment.GetEnvironmentVariable("JUKECHECK_PORT"));
     Thread.Sleep(Timeout.Infinite);
@@ -135,6 +136,8 @@ class Checks(string[] args)
                 case "stage" or "sunrise" or "nightdrive": Look(part); break;
                 case "crew": Crew(); break;
                 case "hours": Hours(); break;
+                case "settings": Menu(); break;
+                case "choices": Choices(); break;
                 case "restart": Restart(); break;
                 case "first": First(); break;
                 case "rough": Rough(); break;
@@ -456,6 +459,71 @@ class Checks(string[] args)
         Key(" ", 150); See("!", 600); Shot("crew-awake"); Thread.Sleep(2200); Ok(Moved(home, Places()) == 5, "after a sleep everyone has a new place"); Shot("crew-new");
         term.Resize(52, 9); Thread.Sleep(700); Click(10, 4); See("!", 400); Shot("crew-mini-jump"); term.Resize(124, 36); Thread.Sleep(700);
         Same("after all that");
+    }
+
+    // The settings on Esc. The music never stops for them.
+    string Saved() { try { return File.ReadAllText(Path.Combine(folder, "data", "settings.json")); } catch (IOException) { return ""; } }
+    void Kept(string words, string what) => Ok(Until(() => Saved().Contains(words)), $"{what} is kept: {Saved()}");
+
+    void Menu()
+    {
+        double Middle(int coat) => term.Spot(coat, 18).X;
+        const int don = 0x9fb3cc;
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(1500); See("[ESC] SETTINGS"); See("[?] ALL KEYS"); See("[O] OPEN IN SPOTIFY");
+        // An opened playlist closes first.
+        Key(LeftKey); Key(LeftKey); Key(LeftKey); Key(LeftKey, 200); See("Late night port"); Key(Enter, 400); See("Esc back"); Key(Esc, 200); Never("Esc close", "while a playlist was open"); Key(RightKey); Key(LeftKey);
+        Key(Esc, 200); See("SETTINGS   "); See("Esc close"); See("SHOW"); See("MUSIC"); See("JUKE"); See("[ESC] CLOSE SETTINGS"); See("Change ↵"); See("> /set look stage"); See("The band on a stage."); Never("Up next", "under the settings"); Shot("settings");
+        if (Windows) See("Media keys"); else Never("Media keys", "on a Mac");
+        Key(Down); See("> /set crew shown"); Key(RightKey, 200); See("Hidden"); See("SHOW CREW"); Key(Down); See("For when the crew is shown."); Shot("settings-hidden"); Key("m", 300); See("HIDE CREW"); See("Surprise me");
+        // Don gets the middle and the last line, and keeps both with shuffle and in every look.
+        Key(LeftKey, 1400); See("don@juke > /set favourite don"); Ok(Math.Abs(Middle(don) - 78) < 4, $"Don stands in the middle: {Middle(don):0}"); Shot("settings-don"); Key("s", 1400); Ok(Math.Abs(Middle(don) - 78) < 4, $"with shuffle too: {Middle(don):0}"); Key("s", 1200);
+        Kept("\"Favourite\": \"don\"", "the favourite");
+        Key("t", 900); See("Settings   "); See("Don always stands"); Ok(Middle(don) is > 40 and < 85, $"and in Sunrise: {Middle(don):0}"); Shot("settings-sunrise"); Key("t", 900); See("Don always stands"); Shot("settings-night"); Key("t", 900);
+        Key(Down, 100); See("> /set motion full"); Key(Enter, 200); See("/set motion calm"); Kept("\"Calm\": true", "motion"); Shot("settings-calm"); Key(Enter, 200);
+        if (Windows) { Key(Down, 100); Key(Enter, 100); Kept("\"MediaKeys\": false", "media keys"); Key(Enter, 100); }
+        Key(Down, 100); See("Forgets your Spotify account"); Key(Enter, 100); See("Sure? Enter"); Shot("settings-sure"); Key(Up, 100); Never("Sure?", "after moving on");
+        // The mouse: on the left arrow back, anywhere else on.
+        var (x, y) = term.Find("On start"); Click(x + 5, y); See("/set on start play"); Kept("\"PlayAtStart\": true", "the start"); Click(x + 14, y); See("/set on start wait"); Click(x + 5, y); See("/set on start play");
+        Ok(world.Playing && world.Current == world.Songs[0], "the music went on all the time"); Never("not running", "all the while");
+        Key("/", 200); See("Type a song"); Key(Esc, 100); Key(LeftKey); Key(LeftKey); Key(LeftKey);
+        foreach (var (w, h) in new[] { (96, 30), (120, 33), (52, 9), (150, 45) })
+        {
+            term.Resize(w, h); Thread.Sleep(500);
+            if (w == 52) { Key(Esc, 200); Never("Esc close", "in the small window"); continue; }
+            for (var look = 0; look < 3; look++)
+            {
+                Key(Esc, 200); See("↑ ↓"); var seen = new HashSet<string>();
+                for (var i = 0; i < 9; i++) { Key(Down, 40); foreach (var name in new[] { "Look", "Crew", "Favourite", "Motion", "On start", "Loudness", "Sign out" }) if (term.Has(name)) seen.Add(name); }
+                Ok(seen.Count == 7, $"all choices can be reached at {w} x {h}: {string.Join(", ", seen)}"); Shot($"settings-{w}-{look}"); Key(Esc, 100); Never("↑ ↓", "after Esc"); Key("t", 700);
+            }
+        }
+        Same("after all that");
+    }
+
+    // The choices that do more than to show something else.
+    void Choices()
+    {
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(1000);
+        // Only the last choice starts a new player, and the song goes on where it was.
+        var pid = PlayerId; var loud = Path.Combine(folder, "data", "soloist", "loudness"); Ok(File.ReadAllText(loud) == "as it was", "until it is chosen the player keeps its level");
+        Key(Esc, 100); for (var i = 0; i < 9 && !term.Has("/set loudness"); i++) Key(Down, 100);
+        See("/set loudness auto"); See("Left to the player"); Key(RightKey, 200); Key(RightKey, 200); var at = world.Position; Key(RightKey, 100); See("/set loudness loud"); Ok(PlayerId == pid, "not at each step");
+        Ok(Until(() => Ended(pid), 6000), "the old player goes"); world.DropLines(); world.GiveTo(null); world.Playing = false; world.SetPosition(at + 1000);
+        Ok(Until(() => PlayerId != pid && File.ReadAllText(loud) == "loud", 6000), "a new one got the level"); Kept("\"Loudness\": \"loud\"", "the level");
+        Ok(Until(() => world.Active == "juke" && world.Playing && world.Current == world.Songs[0] && world.Position is > 60_000 and < 80_000, 8000), $"the song goes on: {at} to {world.Position}"); Shot("settings-loud"); Never("Auto", "once a level was chosen"); See("On start");
+        // Paused, the new player stays quiet.
+        Key(" ", 200); pid = PlayerId; Key(LeftKey, 100); See("/set loudness normal"); Ok(Until(() => Ended(pid), 6000), "the old player goes"); world.DropLines(); world.GiveTo(null); Ok(Until(() => PlayerId != pid && File.ReadAllText(loud) == "normal", 6000), "a new one"); Thread.Sleep(1500); Ok(!world.Playing, "and no music");
+        Key(Up, 100); See("/set on start wait"); Key(Enter, 100); See("/set on start play"); Kept("\"PlayAtStart\": true", "the start"); Key(Esc, 100);
+
+        // The next start plays by itself, but takes nothing away from the phone.
+        void Again() { term.Dispose(); world.DropLines(); Open(); }
+        world.Start(world.Mixes[0], 3, "juke", true, 40_000); Thread.Sleep(900); Key("q"); Ok(Until(() => term.App.HasExited), "closed"); world.GiveTo(null); Again(); Ok(Until(() => world.Active == "juke" && world.Playing && world.Current == world.Songs[3] && world.Position >= 39_000, 12_000), $"goes on by itself: {world.Current?.Title} at {world.Position}"); Same("after the start");
+        Ok(File.ReadAllText(loud) == "normal", "as loud as chosen");
+        world.Start(world.Mixes[1], 1, "phone"); Thread.Sleep(500); Again(); See("UP NEXT", 9000); Thread.Sleep(2500); Ok(world.Active == "phone" && world.Playing, "the phone keeps its music");
+
+        Key(Esc, 200); Key(Up, 100); if (!term.Has("Forgets your")) for (var i = 0; i < 9 && !term.Has("Forgets your"); i++) Key(Down, 60); Key(Enter, 100); See("Sure? Enter"); Key(Enter);
+        See("Two small things", 8000); Ok(!Directory.Exists(Path.Combine(folder, "data", "soloist")) || !File.Exists(Path.Combine(folder, "data", "soloist", "key")), "the key is gone"); Ok(!File.Exists(Path.Combine(folder, "data", "signin.bin")), "the sign-in too");
+        Ok(!Saved().Contains("spotify:") && !Saved().Contains("0123456789abcdef"), "and nothing of Spotify stays"); Ok(!term.App.HasExited, "juke starts over by itself");
     }
 
     // The crew lives by the clock: they yawn at night and stretch in the morning.

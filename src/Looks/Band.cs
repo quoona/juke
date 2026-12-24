@@ -69,7 +69,7 @@ public partial class App
 
     void Beams(int x, int w, int top, int floor)
     {
-        var (sway, tone) = (R(Math.Sin(now / 2600) * 3), ToneOf(music.Track));
+        var (sway, tone) = (settings.Calm ? 0 : R(Math.Sin(now / 2600) * 3), ToneOf(music.Track));
         for (var py = top; py < floor; py++)
             for (var i = 0; i < w; i++)
             {
@@ -160,8 +160,8 @@ public partial class App
             Text(4 + label.Length, hint, name.ToUpperInvariant(), theme.Text);
             OnClick(3, hint++, 24, 1, press);
         }
-        var chosen = row < RowCount ? RowAt(row) : null;
-        Text(3, H - 3, Inviting || chosen != null && !chosen.Command.StartsWith("/play") ? "  Open ↵    " : "  Play ↵    ", theme.Bg, false, theme.Text);
+        var marked = row < RowCount ? RowAt(row) : null;
+        Text(3, H - 3, menu ? "  Change ↵  " : Inviting || marked != null && !marked.Command.StartsWith("/play") ? "  Open ↵    " : "  Play ↵    ", theme.Bg, false, theme.Text);
         OnClick(3, H - 3, 12, 1, () => Press(ConsoleKey.Enter));
 
         var bad = Trouble();
@@ -186,18 +186,23 @@ public partial class App
         Times(x, bar + 1, w);
         Rule(x, bar + 2, w, theme.Line);
         var tx = x;
-        for (var i = 0; i < Tabs.Length; i++)
+        if (menu) MenuHead(x, bar + 3, w);
+        else for (var i = 0; i < Tabs.Length; i++)
         {
             var (label, open) = (Tabs[i].ToUpperInvariant() + CountOf(i), i);
             Text(tx, bar + 3, label, i == tab ? theme.Text : theme.Dim, i == tab);
             OnClick(tx, bar + 3, label.Length, 1, () => OpenTab(open));
             tx += label.Length + 3;
         }
-        Right(x + w, bar + 3, tab == 1 && opened != null ? "Esc back" : "← →", theme.Dim);
+        if (!menu) Right(x + w, bar + 3, tab == 1 && opened != null ? "Esc back" : "← →", theme.Dim);
         Rule(x, bar + 4, w, theme.Line);
         var top = bar + 5;
-        if (tab == 1 && opened != null) Text(x + 1, top++, Cut(opened.Name, w - 2), theme.Text, true);
-        List(x, top, w, H - 3 - top);
+        if (menu) Menu(x, top, w, H - 3 - top);
+        else
+        {
+            if (tab == 1 && opened != null) Text(x + 1, top++, Cut(opened.Name, w - 2), theme.Text, true);
+            List(x, top, w, H - 3 - top);
+        }
         Rule(x, H - 3, w, theme.Line);
 
         var name2 = Sprites.Names[guide] + "@juke";
@@ -205,7 +210,7 @@ public partial class App
         Text(x + name2.Length + 1, H - 2, ">", theme.Dim);
         var at = x + name2.Length + 3;
         if (typing) { Text(at, H - 2, "/search ", theme.Dim); TypedQuery(at + 8, H - 2, w - 40, theme.Accent); }
-        else Text(at, H - 2, Cut(Inviting ? "/" + Tabs[tab].ToLowerInvariant() : chosen?.Command ?? (music.Playing ? "/pause" : "/play"), w - 40), theme.Dim);
+        else Text(at, H - 2, Cut(menu ? MenuWords : Inviting ? "/" + Tabs[tab].ToLowerInvariant() : marked?.Command ?? (music.Playing ? "/pause" : "/play"), w - 40), theme.Dim);
         if (NoticeWidth > 0) Right(x + w, H - 2, Cut(notice, w - 30), theme.Accent);
     }
 

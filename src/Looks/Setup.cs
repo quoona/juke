@@ -62,7 +62,7 @@ public partial class App
     }
 
     static readonly (string Keys, string Words)[] Help = [("Space", "play or pause"), ("N   B", "next, back"), (",   .", "15 seconds back, forward"), ("+   -", "volume"), ("S   R", "shuffle, repeat"), ("L", "like or unlike"),
-        ("A", "add the marked song to the queue"), ("/", "search"), ("← →", "tabs"), ("↑ ↓  PgUp PgDn", "move in the list"), ("Enter", "play or open what is marked"), ("M", "hide or show the crew"), ("Double-click", "one of the crew, for a solo"), ("T", "another look"), ("O", "open this song in Spotify"), ("Q", "pause and quit")];
+        ("A", "add the marked song to the queue"), ("/", "search"), ("← →", "tabs"), ("↑ ↓  PgUp PgDn", "move in the list"), ("Enter", "play or open what is marked"), ("M", "hide or show the crew"), ("Double-click", "one of the crew, for a solo"), ("T", "another look"), ("O", "open this song in Spotify"), ("Esc", "settings"), ("Q", "pause and quit")];
 
     void DrawHelp()
     {

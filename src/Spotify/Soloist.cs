@@ -49,6 +49,8 @@ public sealed class Soloist(Action<Action> post)
     public Action? OnBuffering;
 
     public int Volume = 40; // To start with.
+    public string Loudness = ""; // Empty: as it was.
+    public bool Away { get; private set; } // The music plays on another device.
     // While it is held it does not start: someone else needs its folder.
     public bool Held;
     // During setup it keeps trying, later it stays down until someone asks for it.
@@ -86,6 +88,7 @@ public sealed class Soloist(Action<Action> post)
         lock (log) log.Clear();
         var start = new ProcessStartInfo(Exe) { CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, RedirectStandardInput = true };
         foreach (var arg in new[] { "--device-name", DeviceName, "--ws", "127.0.0.1:0", "--data-dir", Folder, "--cache-dir", Path.Combine(Folder, "cache"), "--cache-size", "500", "--initial-volume", Volume.ToString() }) start.ArgumentList.Add(arg);
+        if (Loudness != "") foreach (var arg in new[] { "--volume-normalization", Loudness }) start.ArgumentList.Add(arg);
         using var running = process = Process.Start(start)!;
         EndTogether(running);
         running.StandardInput.Close();
@@ -164,6 +167,7 @@ public sealed class Soloist(Action<Action> post)
                 post(() =>
                 {
                     SetActive(here);
+                    Away = !here && status == "playing";
                     if (volume >= 0) OnVolume?.Invoke(volume);
                     if (!here) { if (track != null && status == "paused") OnResting?.Invoke(track, position, context, contextName); return; }
                     Buffering = status == "buffering";

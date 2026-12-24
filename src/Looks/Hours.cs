@@ -14,7 +14,7 @@ public partial class App
     {
         get
         {
-            if (!Late || Asleep || Offline || scene != Scene.Main || YawnT is < 0 or > Yawn) return -1;
+            if (!Late || settings.Calm || Asleep || Offline || scene != Scene.Main || YawnT is < 0 or > Yawn) return -1;
             int[] sleepy = music.Playing && music.Volume > 0 ? [Sprites.Vang, Sprites.Coc, Sprites.Bara, Sprites.Muop] : [Sprites.Coc, Sprites.Ga, Sprites.Bara, Sprites.Don, Sprites.Vang, Sprites.Muop];
             var who = sleepy[Tick(YawnTurn) % sleepy.Length];
             return Startled(who) < 700 ? -1 : who;
@@ -33,7 +33,7 @@ public partial class App
             for (var i = 0; i < line.Length && row >= from && row < to; i++) screen.Block(x + (left + i) * scale, py + row * scale, scale, scale, Sprites.Colors[who][line[i]]);
     }
 
-    double Awake => morning ? now - loadedAt : 1e9;
+    double Awake => morning && !settings.Calm ? now - loadedAt : 1e9;
     double RiseT(int who) => Awake - 900 - who * 110;
     bool Rising => Awake < 900 + 5 * 110 + Reach && !Offline;
 

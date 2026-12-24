@@ -10,12 +10,7 @@ switch (args.FirstOrDefault())
         using (var only = TakeTurn())
         {
             if (only == null) return Busy();
-            Store.ForgetToken();
-            var settings = Store.Load();
-            (settings.ClientId, settings.PlayerReady, settings.Offered) = ("", false, false);
-            (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition) = (null, "", "", 0);
-            Store.Save(settings);
-            if (Directory.Exists(Soloist.Folder)) Directory.Delete(Soloist.Folder, true);
+            Forget();
         }
         Console.WriteLine("Signed out. The Spotify sign-in, the Soloist key and its pairing are gone from this computer.\nTo take back the permission too: https://www.spotify.com/account/apps");
         return 0;
@@ -50,8 +45,22 @@ static int Here((int, int, bool)? wish = null)
 {
     using var only = TakeTurn();
     if (only == null) return Busy();
-    new App { Wish = wish }.Run();
+    // Signed out from the settings it is as new, and starts over.
+    while (new App { Wish = wish }.Run()) Forget();
     return 0;
+}
+
+static void Forget()
+{
+    Store.ForgetToken();
+    var settings = Store.Load();
+    (settings.ClientId, settings.PlayerReady, settings.Offered) = ("", false, false);
+    (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition) = (null, "", "", 0);
+    Store.Save(settings);
+    // The player that was just closed may hold its files for a moment.
+    for (var attempt = 0; Directory.Exists(Soloist.Folder); attempt++)
+        try { Directory.Delete(Soloist.Folder, true); }
+        catch (Exception problem) when (attempt < 40 && problem is IOException or UnauthorizedAccessException) { Thread.Sleep(50); }
 }
 
 static int Busy() { Console.WriteLine("juke is already open."); return 1; }

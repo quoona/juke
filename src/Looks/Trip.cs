@@ -138,7 +138,7 @@ public partial class App
             if (Tick(400) % 3 != 0) foreach (var side in new[] { -2, 2 }) Block(x + 50 + side, top - 11, 1, 3, theme.Alert);
         }
         // The wind takes the notes off the back of the roof.
-        if (rolling) for (var i = 0; i < 2; i++)
+        if (rolling && !settings.Calm) for (var i = 0; i < 2; i++)
         {
             var life = (now / 2600 + i * 0.5) % 1;
             if (life < 0.75) Stamp(NoteFor(i == 1), x - 1 - life * 18, 11 - life * 8, Mix(i == 1 ? 0xf1ecdf : Glow, NightSky[1], life * 0.9));
@@ -292,7 +292,8 @@ public partial class App
         var bx = left + 7;
         var (bw, sx) = (W - bx - 5, bx + 1);
         var gap = Math.Clamp((bw - 2 - Enumerable.Range(0, Tabs.Length).Sum(i => Tabs[i].Length + CountOf(i).Length)) / (Tabs.Length - 1), 1, 3);
-        for (var i = 0; i < Tabs.Length; i++)
+        if (menu) { MenuHead(sx, y + 1, bw - 2); Menu(bx + 1, y + 3, bw - 2, h - 4); }
+        else for (var i = 0; i < Tabs.Length; i++)
         {
             var (words, on, open) = (Tabs[i].ToUpperInvariant() + CountOf(i), i == tab, i);
             if (on) Fill(gap > 1 ? sx - 1 : sx, y + 1, words.Length + (gap > 1 ? 2 : 0), theme.Accent);
@@ -300,10 +301,13 @@ public partial class App
             OnClick(sx, y + 1, words.Length, 1, () => OpenTab(open));
             sx += words.Length + gap;
         }
-        var ly = y + 3;
-        if (tab == 1 && opened != null) Text(bx + 1, ly++, Cut(opened.Name, bw - 13) + "   Esc back", theme.Dim);
-        if (tab == 3) { Text(bx + 1, ly, "Find", theme.Dim); TypedQuery(bx + 6, ly++, bw - 8, Glow); }
-        List(bx, ly, bw, y + h - 1 - ly);
+        if (!menu)
+        {
+            var ly = y + 3;
+            if (tab == 1 && opened != null) Text(bx + 1, ly++, Cut(opened.Name, bw - 13) + "   Esc back", theme.Dim);
+            if (tab == 3) { Text(bx + 1, ly, "Find", theme.Dim); TypedQuery(bx + 6, ly++, bw - 8, Glow); }
+            List(bx, ly, bw, y + h - 1 - ly);
+        }
         var kx = 2;
         foreach (var (key, name, press) in Hints(W - 4 - NoticeWidth, words => words.Length + 5))
         {
