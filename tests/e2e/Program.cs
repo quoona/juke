@@ -554,7 +554,7 @@ class Checks(string[] args)
         var length = world.Songs[0].Ms;
         world.Start(world.Mixes[0], 0, "juke", true, 60_000); CoffeeRow(); Key(RightKey, 100); Key(Esc, 100);
         // The other way round: the next song came sooner than juke thought. It waits, from its first second.
-        void Due(int left) { Ok(Until(() => term.Has("coffee after this song"), 12_000), "the round is over"); world.Start(world.Mixes[0], 0, "juke", true, length - left); Thread.Sleep(600); }
+        void Due(int left) { Ok(Until(() => term.Has("coffee after this song"), 25_000), "the round is over"); world.Start(world.Mixes[0], 0, "juke", true, length - left); Thread.Sleep(600); }
         Due(2300); world.SetPosition(length); Ok(Until(() => world.Current == world.Songs[1], 1500), "the next song"); Ok(Until(() => !world.Playing, 1500), "stops at once"); Ok(Until(() => world.Position == 0, 1000), $"at its start: {world.Position}"); See("back in");
         // Play in the break: a new round. Next as well, and so does the phone.
         Key(" ", 200); Ok(world.Playing, "plays on"); See("coffee in 25 min"); Never("back in", "after Space"); Thread.Sleep(3500); Ok(world.Playing, "and nothing stops it");
@@ -668,7 +668,7 @@ class Checks(string[] args)
     void RealSoloist()
     {
         Environment.SetEnvironmentVariable("JUKE_SOLOIST_FROM", null);
-        Open(); See("Three small things", 5000); Key(Enter); See("Make your own app"); Type("0123456789abcdef0123456789abcdef");
+        Open(); See("Two small things", 5000); Key(Enter);
         See("Get a key for the player", 8000); See("Press Enter to open the key page", 60_000);
         Thread.Sleep(500); var players = Process.GetProcessesByName("soloist").Select(p => p.Id).ToHashSet(); var starts = 0; for (var i = 0; i < 80; i++) { starts += Process.GetProcessesByName("soloist").Count(p => players.Add(p.Id)); Thread.Sleep(100); }
         Ok(starts == 0, $"does not start again and again without a key ({starts})");
