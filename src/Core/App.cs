@@ -29,6 +29,7 @@ public partial class App
     Theme theme;
     Scene scene;
     double now, sceneStart, loaded, loadedAt = Never;
+    int age; // In days, when it is time to say so.
     bool quit, moving; // moving: the page itself slides, so no album art for now.
     string title = "";
 
@@ -118,6 +119,7 @@ public partial class App
     {
         Listen();
         scene = !spotify.SignedIn ? settings.ClientId == "" ? Scene.Welcome : Scene.Login : !settings.PlayerReady ? Scene.Player : settings.Look == "" ? Scene.Pick : Scene.Open;
+        if (scene == Scene.Open && Store.Age >= 90 && DateTime.UtcNow - settings.AgeSaid > TimeSpan.FromDays(7)) age = Store.Age;
         soloist.KeepTrying = Setup;
         sample.Position = 60_000;
         sample.Play(true);
@@ -223,14 +225,17 @@ public partial class App
 
     bool wasOffline;
 
-    // As fast as Spotify answers, but the opening gets its two seconds, and after eight it goes on without waiting.
+    // As fast as Spotify answers, but the opening gets its two seconds, and after eight it goes on without waiting. Words about the age need four.
     void AdvanceOpening(double step)
     {
         if (loadedAt != Never) return;
         var ready = 1 + (soloist.Health is Health.Starting ? 0 : 1) + (playlistsLoading ? 0 : 1) + (firstLook ? 1 : 0);
         var goal = now - sceneStart > 8000 ? 1 : Math.Min((now - sceneStart) / 2150, ready / 4.0 + 0.001);
         loaded = Math.Min(1, loaded + Math.Clamp(goal - loaded, 0, step / 700));
-        if (loaded >= 1) loadedAt = now;
+        if (loaded >= 1 && (age == 0 || now - sceneStart > 4000)) loadedAt = now;
+        if (age == 0 || !Roomy || settings.AgeSaid > DateTime.UtcNow.AddDays(-7)) return;
+        settings.AgeSaid = DateTime.UtcNow;
+        Remember();
     }
 
     // The phone does the last thing, so nobody has to press anything here. Long enough to read that it worked.

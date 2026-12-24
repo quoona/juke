@@ -19,6 +19,7 @@ switch (args.FirstOrDefault())
         Console.WriteLine("Signed out. The Spotify sign-in, the Soloist key and its pairing are gone from this computer.\nTo take back the permission too: https://www.spotify.com/account/apps");
         return 0;
     default:
+        Console.WriteLine($"juke {Store.Version}\n");
         Console.WriteLine(Mac.On ? """
             juke            open in this terminal, made large enough
             juke here       the same, without changing its size

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -16,6 +18,7 @@ public class Settings
     public string LastContextName { get; set; } = "";
     public int LastPosition { get; set; }
     public int Volume { get; set; } = 40; // On this computer.
+    public DateTime AgeSaid { get; set; } // When juke last said that it is old.
 }
 
 public static class Store
@@ -27,6 +30,11 @@ public static class Store
     // Set by the checks in tests/e2e: a pretend Spotify on this computer, and a program that gets the pages instead of the browser.
     public static readonly bool Pretend = Environment.GetEnvironmentVariable("JUKE_API") != null;
     static readonly string? Opener = Environment.GetEnvironmentVariable("JUKE_OPEN");
+    public static readonly string Version = typeof(Store).Assembly.GetName().Version!.ToString(3);
+    // The day it was built, written into it by Juke.csproj.
+    public static readonly DateTime Built = DateTime.ParseExact((Pretend ? Environment.GetEnvironmentVariable("JUKE_BUILT") : null)
+        ?? typeof(Store).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == "Built").Value!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public static int Age => (DateTime.UtcNow - Built).Days;
 
     public static void Show(string page)
     {

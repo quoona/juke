@@ -55,6 +55,16 @@ public partial class App
         Art(Sprites.Rest[guide], guide, R(left + loaded * (width - 16)), bar * 2 - 8 - Tick(180) % 2);
         for (var i = 0; i < width / 2; i++) Text(left + i * 2, bar, "■", i < loaded * width / 2 ? theme.Warn : Mix(theme.Drape, 0xffffff, 0.25));
         Center(bar + 2, LoadWords, theme.Text);
+        // In a low window the hem of the curtain is close.
+        AgeWords(Math.Min(bar + 4, H - 3), Mix(theme.Drape, 0xffffff, 0.6), H >= 32);
+    }
+
+    // Every 90 days or so there may be a newer one. juke does not ask GitHub by itself.
+    void AgeWords(int y, int color, bool where = true)
+    {
+        if (age == 0) return;
+        Center(y, $"This juke is {age} days old. Paste the install line to look for a newer one.", color);
+        if (where) Center(y + 1, "github.com/quoona/juke", color);
     }
 
     void Beams(int x, int w, int top, int floor)

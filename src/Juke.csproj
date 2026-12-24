@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>juke</AssemblyName>
     <RootNamespace>Juke</RootNamespace>
+    <Version>0.3.1</Version>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -13,6 +14,8 @@
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
   <ItemGroup>
+    <!-- juke tells its age by this. -->
+    <AssemblyMetadata Include="Built" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd'))" />
     <!-- Windows' own language tables: without them "é" typed as two characters stays two. -->
     <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
   </ItemGroup>

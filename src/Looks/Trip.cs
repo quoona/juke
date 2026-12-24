@@ -325,6 +325,7 @@ public partial class App
         Van(1, [.. order.Take(seats)], false);
         for (var i = 0; i < 3 && seats + i < 6; i++) Rest(order[seats + i], 1 + VanLength + 12 + i * 18 - (i == 0 ? R(part * 9) : 0), 32 - (i == 0 ? R(Math.Sin(part * Math.PI) * 6) : 0));
         if (Crew) { Word((W - 60) / 2, 42, 3, t, 0); Center(34, LoadWords, theme.Dim); } else Center(H - 3, LoadWords, theme.Dim);
+        AgeWords(18, theme.Dim);
     }
 
     void MiniTrip()
