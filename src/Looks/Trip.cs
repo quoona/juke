@@ -73,7 +73,14 @@ public partial class App
         Block(0, 30, w, 6, Road);
     }
 
-    void Head(int who, int x, int py, int bob) => Art((Asleep ? Sprites.Naps : Sprites.Bare)[who][..Math.Max(0, 6 - bob)], who, x, py + bob);
+    void Head(int who, int x, int py, int bob)
+    {
+        // Behind a window there is only room for a small hop: up, down and up.
+        var up = Startled(who);
+        if (up < 450 && bob < 3) bob = -R(Math.Sin(up / 150 * Math.PI));
+        Art((Asleep && up > 700 ? Sprites.Naps : Sprites.Bare)[who][..Math.Max(0, 6 - bob)], who, x, py + bob);
+        Gasp(who, x + 10, (py + 1) / 2);
+    }
 
     static readonly int[] Cabin = [Sprites.Muop, Sprites.Coc, Sprites.Vang, Sprites.Bara, Sprites.Don, Sprites.Ga];
 
@@ -81,7 +88,7 @@ public partial class App
     (int Who, int Duck) Seated(int i)
     {
         var t = MixT;
-        return (Cabin[SeatOf(i, t < 0.5 ? !music.Shuffle : music.Shuffle)], t >= 1 ? 0 : R((t < 0.5 ? t * 2 : 2 - t * 2) * 6));
+        return (Cabin[Array.IndexOf(t < 0.5 ? oldSeats : seats, i)], t >= 1 ? 0 : R((t < 0.5 ? t * 2 : 2 - t * 2) * 6));
     }
 
     // Four at the windows, two on the roof. Those not aboard yet leave their place empty.
@@ -158,7 +165,8 @@ public partial class App
         if (behind < 4) Block(x + VanLength, 26, 4 + (4 - behind) * 10, 1, 0xb9b4a8);
         foreach (var (who, i) in new[] { Sprites.Bara, Sprites.Don, Sprites.Coc, Sprites.Vang }.Select((who, i) => (who, i)))
         {
-            var at = Bare(who, i < behind ? x - 5 - i * 10 + lean : x + VanLength + 9 + (i - behind) * 10 + lean, 33 - (lean + i) % 2);
+            var at = Bare(who, i < behind ? x - 5 - i * 10 + lean : x + VanLength + 9 + (i - behind) * 10 + lean, 33 - (lean + i) % 2 - Hop(who));
+            Gasp(who, at.X + 5, at.Y / 2 - 1);
             crewSpots.Add(at with { Y = at.Y / 2, H = 5 });
         }
     }

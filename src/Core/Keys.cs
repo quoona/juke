@@ -14,13 +14,14 @@ public partial class App
         if (at.Wheel != 0) { if (scene == Scene.Main && solo < 0 && Roomy) row = Math.Clamp(row - Math.Sign(at.Wheel) * 3, 0, Math.Max(0, RowCount - 1)); return; }
         if (solo >= 0) { if (now - soloAt > 450) solo = -1; return; }
         if (help) { help = false; return; }
-        if (at.Double && scene == Scene.Main && Roomy)
-        {
-            var hit = crewSpots.FindIndex(a => at.X >= a.X && at.X < a.X + a.W && at.Y >= a.Y && at.Y < a.Y + a.H);
-            if (hit >= 0) { (solo, soloAt) = (crewSpots[hit].Who, now); return; }
-        }
+        var hit = crewSpots.FindIndex(a => at.X >= a.X && at.X < a.X + a.W && at.Y >= a.Y && at.Y < a.Y + a.H);
+        var who = hit >= 0 ? crewSpots[hit].Who : -1;
+        // The first click of the two made it jump, so it may not be under the mouse any more.
+        if (at.Double && now - pokedAt < 700 && pokedSpot == (at.X, at.Y)) who = poked;
+        if (at.Double && who >= 0 && scene == Scene.Main && Roomy) { (solo, soloAt) = (who, now); return; }
         var spot = spots.FindIndex(a => at.X >= a.X && at.X < a.X + a.W && at.Y >= a.Y && at.Y < a.Y + a.H);
         if (spot >= 0) spots[spot].Act(at.X);
+        else if (who >= 0) (poked, pokedAt, pokedSpot) = (who, now, (at.X, at.Y));
 
         void Skip() { loaded = 1; loadedAt = now - 1100; }
     }

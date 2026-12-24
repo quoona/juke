@@ -59,22 +59,22 @@ public partial class App
             Sky(2, w, 8, floor * 2, at, turning ? dusk * 14 : 0, dusk);
             if (Offline) Clouds(2, w, 8, floor * 2, at);
             var gap = (w - 6 - SkyCast.Sum(WidthOf)) / 5.0;
-            Place[] Places(bool mixed)
+            Place[] Places(int[] taken)
             {
                 var (x, places) = (5.0, new Place[6]);
                 for (var i = 0; i < 6; i++)
                 {
-                    var wide = WidthOf(SkyCast[SeatOf(i, mixed)]);
+                    var wide = WidthOf(SkyCast[Array.IndexOf(taken, i)]);
                     places[i] = new Place(R(x + wide / 2.0), floor * 2);
                     x += wide + gap;
                 }
                 return places;
             }
             Troupe(SkyCast, Places, crow ? Sprites.Ga : -1);
-            var now2 = Places(music.Shuffle);
+            var now2 = Places(seats);
             if (crow)
             {
-                var mx = now2[SeatOf(2, music.Shuffle)].X;
+                var mx = now2[seats[Array.IndexOf(SkyCast, Sprites.Ga)]].X;
                 Member(Sprites.Ga, mx, floor * 2 - 2);
                 Text(mx - 9, 6, "cock-a-doodle-doo!", theme.Accent, true);
             }

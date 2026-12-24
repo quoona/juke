@@ -108,16 +108,19 @@ public partial class App
 
     void SetPlaying(bool on, bool waiting = false)
     {
-        if (on != music.Playing) { if (on) { if (Asleep) woke = now; changed = now; } else stopped = now; }
+        if (on != music.Playing) { if (on) { if (Asleep) WakeUp(); changed = now; } else stopped = now; }
         music.Play(on, on && waiting);
     }
+
+    // First a start, then each to a new place.
+    void WakeUp() { (woke, home) = (now, NewHome(home)); Reseat(now + 700); }
 
     void SetHeardVolume(int volume) { if (now - volumeAt > 1000) music.Volume = volume; }
 
     void SetOptions(bool shuffle, string repeat)
     {
         if (now - optionsAt < 1000) return;
-        if (shuffle != music.Shuffle) (music.Shuffle, mixAt) = (shuffle, now);
+        if (shuffle != music.Shuffle) { music.Shuffle = shuffle; Reseat(now); }
         music.Repeat = repeat is Context or One ? repeat : Off;
     }
 
@@ -480,7 +483,8 @@ public partial class App
     void ToggleShuffle()
     {
         if (Lost()) return;
-        (music.Shuffle, mixAt, optionsAt) = (!music.Shuffle, now, now);
+        (music.Shuffle, optionsAt) = (!music.Shuffle, now);
+        Reseat(now);
         if (soloist.Here) { soloist.Send("set_shuffle", ("enabled", music.Shuffle)); soloist.Send("get_queue", ("limit", 30)); }
         else if (elsewhere != null) { var on = music.Shuffle; Tell(() => spotify.Tell(HttpMethod.Put, "shuffle?state=" + (on ? "true" : "false"))); ForgetQueue(); }
     }

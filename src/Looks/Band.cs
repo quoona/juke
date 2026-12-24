@@ -90,7 +90,9 @@ public partial class App
         Block(x + 13, back, w - 26, 1, Mix(theme.Line, theme.Dim, 0.35));
         Block(x + 13, back + 1, w - 26, 2, theme.Line);
         Block(x, floor, w, 1, Mix(theme.Line, theme.Dim, 0.35));
+        screen.Clip(x, top, x + w, H * 2);
         if (!hidden) Troupe(StageCast, _ => [new(x + w * 0.29, back), new(x + w * 0.5, back), new(x + w * 0.71, back), new(x + w * 0.17, floor), new(x + w * 0.51, floor), new(x + w * 0.83, floor)], rolling ? Sprites.Coc : -1);
+        screen.Unclip();
         if (rolling)
         {
             // The toad rolls the record past the band: the new one on its way to the sleeve, or the old one back out.
@@ -105,6 +107,8 @@ public partial class App
         if (!Still) { Notes(x + 8, back - 5, theme.Warn, 1, 1, 8); Notes(x + w - 19, back - 5, theme.Text, 3, 1, 8); }
         for (var i = 0; i < w; i++) Block(x + i, top, 1, 2 + (i % 6 < 3 ? 1 : 0), Mix(theme.Drape, 0, Fold(i)));
         for (var i = 0; i < 6; i++) foreach (var px in new[] { x + i, x + w - 1 - i }) Block(px, top, 1, floor - top - (i > 3 ? 14 - (6 - i) * 2 : 0), Mix(theme.Drape, 0, Fold(i) + 0.05));
+        // In the back row a jump ends at the curtain, which must not hide the mark.
+        foreach (var at in crewSpots) Gasp(at.Who, at.X + at.W / 2, Math.Max(top / 2, at.Y - 1));
     }
 
     // No sound: the curtain comes down and two of them look for the right plug.
@@ -122,7 +126,7 @@ public partial class App
         var gap = beat < 0.6 ? 6 * (1 - Smooth(beat / 0.6)) : beat < 0.72 ? 0 : 6 * Smooth(Part(beat, 0.72, 0.9));
         foreach (var (who, side) in new[] { (Sprites.Don, -1), (Sprites.Ga, 1) })
         {
-            var at = Bare(who, mid + side * (17 + gap / 2), floor - (beat is > 0.62 and < 0.75 ? 2 : 0));
+            var at = Bare(who, mid + side * (17 + gap / 2), floor - (beat is > 0.62 and < 0.75 ? 2 : 0) - Hop(who));
             crewSpots.Add(at with { Y = at.Y / 2, H = 5 });
         }
         var (left, far, slack) = (R(mid - 2 - gap), R(mid + 2 + gap), R(gap / 2));

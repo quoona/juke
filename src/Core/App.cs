@@ -50,10 +50,11 @@ public partial class App
     List<Device> devices = [];
 
     // The small acts.
-    double changed = Never, stopped, swapAt = Never, arrived = Never, mixAt = Never, heartAt = Never, hushAt = Never, woke = Never, offAt = Never, noticeAt = Never, soloAt;
+    double changed = Never, stopped, swapAt = Never, arrived = Never, mixAt = Never, heartAt = Never, hushAt = Never, woke = Never, pokedAt = Never, offAt = Never, noticeAt = Never, soloAt;
     bool wasOut, wentBack, rewind, heartUp, help;
     double oldAt, shown, road;
-    int thrower, solo = -1;
+    int thrower, poked, solo = -1;
+    (int X, int Y) pokedSpot;
     Track? before;
     Carry? carry;
     string notice = "", setupNote = "", playerNote = "", clientId = "";
@@ -64,6 +65,7 @@ public partial class App
     public App()
     {
         soloist = new Soloist(Post);
+        seats = oldSeats = home;
         theme = Array.Find(Theme.All, t => t.Name == settings.Look) ?? Theme.Pandan;
         spotify.ClientId = clientId = settings.ClientId;
         if (settings.LastTrack != null) (music.Track, music.ContextUri, music.ContextName, music.Position) = (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition);
@@ -185,11 +187,11 @@ public partial class App
     // Only as many pictures as there is to see.
     int Pace()
     {
-        var latest = Math.Max(Math.Max(Math.Max(swapAt, arrived), Math.Max(changed, stopped)), Math.Max(Math.Max(heartAt, mixAt), Math.Max(woke, offAt)));
+        var latest = Math.Max(Math.Max(Math.Max(swapAt, arrived), Math.Max(changed, stopped)), Math.Max(Math.Max(heartAt, mixAt), Math.Max(Math.Max(woke, pokedAt), offAt)));
         if (scene == Scene.Open || solo >= 0 || carry != null || Looking || now - latest < 1600 || Math.Abs(music.Share - shown) > 0.004) return 33;
         if (typing || Setup) return 100;
         if (!Roomy || !Crew) return music.Playing ? 200 : 400;
-        return Offline ? 80 : music.Playing ? Night ? 90 : 75 : Asleep ? 350 : 200;
+        return Offline ? 80 : music.Playing ? Night ? 90 : 75 : Asleep ? 350 : (int)Math.Clamp(NextWink + 1, 15, 200);
     }
 
     double last;

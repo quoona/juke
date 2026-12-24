@@ -11,7 +11,7 @@ public record Theme(string Name, string Title, string About, int Bg, int Text, i
 // Drawing helpers, the crew and the small acts that all three looks share.
 public partial class App
 {
-    const double Swap = 1500, MixTime = 900, Move = 1500, Doze = 300_000, Never = -99_999;
+    const double Swap = 1500, MixTime = 900, Move = 1500, Never = -99_999;
 
     record struct Spot(int X, int Y, int W, int H, Action<int> Act);
     record struct Seat(int Who, int X, int Y, int W, int H);
@@ -80,11 +80,18 @@ public partial class App
 
     void Art(string[] rows, int who, int x, int py, int scale = 1)
     {
-        var (drift, colors) = (Tick(700) % 2, Sprites.Colors[who]);
+        var (drift, colors, winks) = (Tick(700) % 2, Sprites.Colors[who], Winks(who));
         for (var r = 0; r < rows.Length; r++)
             for (var c = 0; c < rows[r].Length; c++)
-                if (rows[r][c] is not '.' and var ch && !(ch == 'M' && (r + drift) % 3 == 0)) screen.Block(x + c * scale, py + r * scale, scale, scale, colors[ch]);
+                if (rows[r][c] is not '.' and var ch && !(ch == 'M' && (r + drift) % 3 == 0))
+                    screen.Block(x + c * scale, py + r * scale, scale, scale, colors[winks && ch == 'K' && r + 1 < rows.Length && rows[r + 1][c] == 'K' ? 'B' : ch]);
     }
+
+    // Now and then one of them blinks. Each turn belongs to one, so it is never two at once, and it has nothing to do with the music.
+    const double Turn = 2400, Wink = 150;
+    double WinkAt { get { var turn = Math.Floor(now / Turn); return (turn + Hash(turn) * 0.9) * Turn; } }
+    bool Winks(int who) => now >= WinkAt && now < WinkAt + Wink && who == (int)(Hash(Math.Floor(now / Turn) + 0.5) * 6);
+    double NextWink => now < WinkAt ? WinkAt - now : now < WinkAt + Wink ? WinkAt + Wink - now : Turn - now % Turn;
 
     int Beat(int who) => (int)(now / Sprites.Tempo[who] / (music.Volume > 0 ? 1 : 2) + who * 0.4);
     static int WidthOf(int who) => Sprites.Band[who][0][0].Length;
@@ -148,35 +155,56 @@ public partial class App
     string[] NoteFor(bool pair) => music.Volume == 0 ? Sprites.Hush : pair ? Sprites.Pair : Sprites.Note;
     int Steps => Tick(90) % 2;
 
+    // How long ago something made it jump: the music came back, or a click.
+    double Startled(int who) => now - Math.Max(woke, who == poked ? pokedAt : Never);
+    int Hop(int who) => Startled(who) is < 450 and var up ? R(Math.Sin(up / 450 * Math.PI) * (Roomy ? 4 : 2)) : 0;
+    void Gasp(int who, double x, int y) { if (Startled(who) < 700) Text(x, y, "!", theme.Warn, true); }
+
     void Member(int who, double middle, int feet)
     {
-        var (up, threw) = (now - woke, now - heartAt);
-        var jump = up < 450 ? R(Math.Sin(up / 450 * Math.PI) * 4) : who == thrower && threw < 350 ? R(Math.Sin(threw / 350 * Math.PI) * 3) : 0;
-        var at = Asleep ? Nap(who, middle, feet) : Still ? Rest(who, middle, feet) : music.Volume > 0 ? Play(who, middle, feet - jump) : Mime(who, middle, feet - jump);
-        if (up < 700) Text(middle, at.Y / 2 - 1, "!", theme.Warn, true);
+        var (up, threw) = (Startled(who), now - heartAt);
+        var jump = up < 450 ? Hop(who) : who == thrower && threw < 350 ? R(Math.Sin(threw / 350 * Math.PI) * 3) : 0;
+        var at = Asleep && up > 700 ? Nap(who, middle, feet) : Still ? Rest(who, middle, feet - jump) : music.Volume > 0 ? Play(who, middle, feet - jump) : Mime(who, middle, feet - jump);
+        Gasp(who, at.X + at.W / 2, at.Y / 2 - 1);
         if (who == Sprites.Ga && music.Volume == 0 && !Still && now - hushAt < 1600) Text(middle - 1, at.Y / 2 - 1, "shh", theme.Text, true);
         crewSpots.Add(at with { Y = at.Y / 2, H = (at.H + 1) / 2 + 1 });
     }
 
+    // The places are new at each start and after each sleep, the instruments stay. The checks always get the same places,
+    // or with JUKE_SEATS those of that number, and then the crew dozes off within seconds.
+    static readonly int? Seed = !Store.Pretend ? null : int.TryParse(Environment.GetEnvironmentVariable("JUKE_SEATS"), out var number) ? number : 0;
+    static readonly Random Dice = Seed is { } seed ? new(seed) : new();
+    static readonly double Doze = Seed > 0 ? 6000 : 300_000;
+
+    // home: the place of each without shuffle. seats: where they are now. oldSeats: where they were before the last move.
+    int[] home = NewHome([]), seats, oldSeats;
+
+    static int[] NewHome(int[] old)
+    {
+        int[] places = [0, 1, 2, 3, 4, 5];
+        if (Seed != 0) do Dice.Shuffle(places); while (old.Where((place, i) => place == places[i]).Any());
+        return places;
+    }
+
     // Shuffle sends everyone to somebody else's place, turning it off brings them home.
-    static int SeatOf(int i, bool mixed) => mixed ? (i + 3) % 6 : i;
+    void Reseat(double at) => (oldSeats, seats, mixAt) = (seats, [.. home.Select(place => music.Shuffle ? (place + 3) % 6 : place)], at);
     double MixT => Math.Clamp((now - mixAt) / MixTime, 0, 1);
 
-    void Troupe(int[] cast, Func<bool, Place[]> places, int away)
+    void Troupe(int[] cast, Func<int[], Place[]> places, int away)
     {
         var t = MixT;
-        var to = places(music.Shuffle);
-        var from = t < 1 ? places(!music.Shuffle) : to;
+        var to = places(seats);
+        var from = t < 1 ? places(oldSeats) : to;
         var k = Smooth(t);
         foreach (var (who, x, feet) in cast.Select((who, j) =>
         {
-            var b = to[SeatOf(j, music.Shuffle)];
-            var a = t < 1 ? from[SeatOf(j, !music.Shuffle)] : b;
+            var b = to[seats[j]];
+            var a = t < 1 ? from[oldSeats[j]] : b;
             return (who, X: a.X + (b.X - a.X) * k, Feet: R(a.Feet + (b.Feet - a.Feet) * k));
         }).OrderBy(m => m.Feet))
         {
             if (who == away) continue;
-            if (t >= 1) { Member(who, x, feet); continue; }
+            if (t is 0 or 1) { Member(who, x, feet); continue; }
             var at = Bare(who, x, feet - R(Math.Abs(Math.Sin(t * Math.PI * 4)) * 3));
             crewSpots.Add(at with { Y = at.Y / 2, H = 5 });
         }
