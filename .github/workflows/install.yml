@@ -20,7 +20,7 @@ jobs:
           set -e
           cat install/mac.sh | sh
           # Again, with the line that people paste.
-          curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
+          curl -fsSL https://raw.githubusercontent.com/quoona/juke/main/install/mac.sh | sh
           zsh -lc 'which juke && juke help'
           cat install/remove-mac.sh | sh
           [ ! -e "$HOME/Library/Application Support/juke" ]
@@ -67,7 +67,7 @@ jobs:
           $was = [Environment]::GetEnvironmentVariable('Path', 'User')
           Get-Content -Raw install/win.ps1 | iex
           # Again, with the line that people paste.
-          irm https://quoona.github.io/juke-install/win.ps1 | iex
+          irm https://raw.githubusercontent.com/quoona/juke/main/install/win.ps1 | iex
           $now = [Environment]::GetEnvironmentVariable('Path', 'User')
           if (@($now -split ';' | Where-Object { $_ -like '*Programs\juke\app' }).Count -ne 1) { throw "PATH: $now" }
           juke help

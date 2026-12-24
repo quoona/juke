@@ -35,13 +35,13 @@ Paste one line. It is the same line for updating later. You need [Spotify Premiu
 **Windows**, in PowerShell:
 
 ```powershell
-irm https://quoona.github.io/juke-install/win.ps1 | iex
+irm https://raw.githubusercontent.com/quoona/juke/main/install/win.ps1 | iex
 ```
 
 **Mac**, in a terminal:
 
 ```sh
-curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quoona/juke/main/install/mac.sh | sh
 ```
 
 <p align="center">
@@ -128,13 +128,13 @@ Is another program on your computer already called `juke`? It stays as it is. Th
 - **Remove juke**, with its sign-in, settings and Soloist. On Windows:
 
 ```powershell
-irm https://quoona.github.io/juke-install/remove-win.ps1 | iex
+irm https://raw.githubusercontent.com/quoona/juke/main/install/remove-win.ps1 | iex
 ```
 
 On a Mac:
 
 ```sh
-curl -fsSL https://quoona.github.io/juke-install/remove-mac.sh | sh
+curl -fsSL https://raw.githubusercontent.com/quoona/juke/main/install/remove-mac.sh | sh
 ```
 
 Something wrong? [Open an issue](https://github.com/quoona/juke/issues/new) with your system, your terminal and a screenshot.
