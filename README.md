@@ -45,7 +45,7 @@ curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
 ```
 
 <p align="center">
-  <img src="docs/demo.gif" alt="juke playing No Merge on Friday: the next song, a like, back again, then the other two looks" width="830">
+  <img src="docs/demo.gif" alt="juke playing No Merge on Friday: a click makes the elephant jump, the next song, a like, back again, then the other two looks" width="830">
 </p>
 
 juke opens by itself and leads you through three small things, one page at a time. That is needed only once, and the player comes by itself meanwhile:
