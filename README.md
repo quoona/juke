@@ -115,6 +115,8 @@ The mouse works too. The play and next keys of the keyboard work on Windows only
 | `juke mini` | the small one |
 | `juke signout` | forgets your account on this computer |
 
+Is another program on your computer already called `juke`? It stays as it is. The install line tells you so, and this one opens with `juke-player` instead. An alias of your own in zsh it cannot see: `\juke` gets past that.
+
 ## Update and remove
 
 - **Update juke:** close it and paste the install line again. You stay signed in.

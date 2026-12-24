@@ -26,6 +26,23 @@ jobs:
           [ ! -e "$HOME/Library/Application Support/juke" ]
           [ ! -e "$HOME/.local/bin/juke" ]
           if grep -s '# juke$' "$HOME/.zprofile"; then exit 1; fi
+      - name: Next to another program called juke
+        run: |
+          set -e
+          home="$HOME/Library/Application Support/juke"
+          mkdir -p "$home/data" "$HOME/.local/bin"
+          echo theirs > "$home/data/library.db"
+          printf '#!/bin/sh\necho theirs\n' > "$HOME/.local/bin/juke"
+          chmod +x "$HOME/.local/bin/juke"
+          cat install/mac.sh | sh | tee said
+          grep -q 'type: juke-player$' said
+          [ "$(zsh -lc juke)" = theirs ]
+          zsh -lc 'juke-player help'
+          cat install/remove-mac.sh | sh
+          [ "$("$HOME/.local/bin/juke")" = theirs ]
+          [ "$(ls -A "$home" "$home/data" | grep -v :)" = "$(printf 'data\n\nlibrary.db')" ]
+          [ ! -L "$HOME/.local/bin/juke-player" ]
+          rm -r "$home" "$HOME/.local/bin/juke"
       - name: In a terminal
         env:
           JUKE_QUIET: ''
@@ -58,3 +75,20 @@ jobs:
           Get-Content -Raw install/remove-win.ps1 | iex
           $end = [Environment]::GetEnvironmentVariable('Path', 'User')
           if ((Test-Path "$env:LOCALAPPDATA\Programs\juke") -or $end.Trim(';') -ne $was.Trim(';')) { throw "left behind: $end / $was" }
+      - name: Next to another program called juke
+        run: |
+          $base = "$env:LOCALAPPDATA\Programs\juke"
+          New-Item -ItemType Directory -Force "$base\data", "$env:RUNNER_TEMP\other" | Out-Null
+          Set-Content "$base\data\library.db" theirs
+          Set-Content "$env:RUNNER_TEMP\other\juke.cmd" '@echo theirs'
+          $env:Path = "$env:RUNNER_TEMP\other;$env:Path"
+          $said = Get-Content -Raw install/win.ps1 | iex 6>&1 | Out-String
+          $said
+          if ($said -notlike '*other\juke.cmd*type: juke-player*') { throw 'does not say juke-player' }
+          if ((juke) -ne 'theirs') { throw 'their juke does not open any more' }
+          juke-player help
+          if ($LASTEXITCODE -ne 0) { throw 'juke-player does not start' }
+          Get-Content -Raw install/remove-win.ps1 | iex
+          if ((juke) -ne 'theirs') { throw 'their juke is gone' }
+          $left = (Get-ChildItem $base -Recurse -Name) -join ' '
+          if ($left -ne 'data data\library.db') { throw "left behind: $left" }

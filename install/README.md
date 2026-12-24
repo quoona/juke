@@ -18,4 +18,6 @@ curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
 
 To remove juke: the same with `remove-win.ps1` or `remove-mac.sh`.
 
+Another program called `juke` is left alone, this one then opens with `juke-player`.
+
 juke is a remote for Soloist, the player by Spotify. It is not made or endorsed by Spotify.
