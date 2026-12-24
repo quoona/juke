@@ -40,7 +40,7 @@ public class World
     public string Repeat = "off";
     public int Volume = 60, Slow = 60, Wait = 3000, Knocks;
     public string Pass = "access"; // Another one makes the old sign-in run out.
-    public bool TokenDown;
+    public bool TokenDown, Stuck; // Stuck: a download starts and then nothing more comes.
     public int Busy; // How many questions get "too many, wait 2 seconds".
     string refresh = "refresh"; // Only the one handed out last is good.
     public Mix? Context;
@@ -241,6 +241,12 @@ public class World
                     Interlocked.Increment(ref Knocks);
                     if (NetDown) return;
                     await Task.Delay(Slow);
+                    if (Stuck && target == "/soloist")
+                    {
+                        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 X\r\nContent-Length: 1000\r\n\r\n" + new string('x', 370)));
+                        while (Stuck) await Task.Delay(100);
+                        return;
+                    }
                     var (status, type, answer) = Answer(method, target, Encoding.UTF8.GetString(body), Header("Authorization"));
                     var extra = status == 429 ? $"Retry-After: {(Quota ? Wait : 2)}\r\n" : status == 302 ? $"Location: {Encoding.UTF8.GetString(answer)}\r\n" : "";
                     if (status is 204 or 302) answer = [];
@@ -284,6 +290,8 @@ public class World
         var (path, fields) = (target.Split('?')[0], target.Split('?').Skip(1).SelectMany(q => q.Split('&')).Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1])));
         if (path.StartsWith("/cover/")) return (200, "image/png", Picture(Convert.ToInt32(path[7..13], 16)));
         if (path == "/soloist") return (200, "application/octet-stream", Package);
+        // The page that says INVALID_CLIENT leads nowhere.
+        if (path == "/authorize" && fields["client_id"].StartsWith("bad")) return (200, "text/plain", []);
         if (path == "/authorize") return (302, "text/plain", Encoding.UTF8.GetBytes($"{fields["redirect_uri"]}?code=abc&state={Uri.EscapeDataString(fields["state"])}"));
         if (path == "/api/token")
         {

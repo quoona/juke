@@ -42,7 +42,7 @@ public class Screen
         if (Mac.On)
         {
             Mac.Open();
-            Send("\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h");
+            Send("\x1b[?1049h\x1b[r\x1b[?25l\x1b[?1000h\x1b[?1006h");
             return;
         }
         Console.OutputEncoding = Encoding.UTF8;
@@ -52,7 +52,7 @@ public class Screen
         input = GetStdHandle(-10);
         // Ctrl+C is a key like any other, without 1.
         if (GetConsoleMode(input, out inputMode)) SetConsoleMode(input, inputMode & ~0x41u | 0x90);
-        Send("\x1b[?1049h\x1b[?25l");
+        Send("\x1b[?1049h\x1b[r\x1b[?25l");
     }
 
     public static void Close()
@@ -60,6 +60,13 @@ public class Screen
         if (Mac.On) { Send((Takes == Art.Kitty ? NoPictures : "") + "\x1b[?1006l\x1b[?1000l"); Mac.Close(); }
         else SetConsoleMode(input, inputMode);
         Send("\x1b[0m\x1b]111\x07\x1b[?25h\x1b[?1049l");
+    }
+
+    // Lets another program ask something in the lines from y on, under what is drawn, until Open. What it writes stays in there.
+    public static void Lend(int y, int rows, int fg, int bg)
+    {
+        if (Mac.On) { Send("\x1b[?1006l\x1b[?1000l"); Mac.Close(); } else SetConsoleMode(input, inputMode);
+        Send($"\x1b[{y + 1};{y + rows}r\x1b[{y + 1};1H\x1b[0{Colour(38, fg)}{Colour(48, bg)}m\x1b[?25h");
     }
 
     const string NoPictures = "\x1b_Ga=d,q=2\x1b\\";

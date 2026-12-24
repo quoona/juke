@@ -37,6 +37,7 @@ public partial class App
         if (info.Modifiers.HasFlag(ConsoleModifiers.Control) && key == ConsoleKey.C) { Leave(); return; }
         switch (scene)
         {
+            case Scene.Welcome: OnWelcomeKey(key, ch); return;
             case Scene.Login: OnLoginKey(key, ch); return;
             case Scene.Player: OnPlayerKey(key, ch); return;
             case Scene.Open: (loaded, loadedAt) = (1, now - 1100); return;
@@ -152,12 +153,27 @@ public partial class App
 
     // ---- setup
 
+    void OnWelcomeKey(ConsoleKey key, char ch)
+    {
+        if (char.ToLowerInvariant(ch) == 'q') Leave();
+        if (key != ConsoleKey.Enter) return;
+        // It comes while the first thing is being done.
+        if (soloist.Fetching == null && (!File.Exists(Soloist.Exe) || soloist.Health == Health.Expired)) GetPlayer();
+        Go(Scene.Login);
+    }
+
     void OnLoginKey(ConsoleKey key, char ch)
     {
         if (signingIn != null) { if (key == ConsoleKey.Escape) signingIn.Cancel(); return; }
-        if (key == ConsoleKey.Escape && settings.ClientId != "" && settings.PlayerReady) { Go(Scene.Main); return; }
+        if (key == ConsoleKey.Escape) { Go(settings.ClientId != "" && settings.PlayerReady ? Scene.Main : Scene.Welcome); return; }
         if (key == ConsoleKey.Backspace) { if (clientId != "") clientId = clientId[..^1]; }
-        else if (char.IsAsciiHexDigit(ch) && clientId.Length < 32) clientId += char.ToLowerInvariant(ch);
+        else if (char.IsAsciiHexDigit(ch))
+        {
+            // Pasted again, after one that was not right.
+            if (clientId.Length == 32 || setupNote != "") clientId = "";
+            clientId += char.ToLowerInvariant(ch);
+            if (clientId.Length == 32) { (setupNote, cameBack) = ("", false); SignIn(clientId); return; }
+        }
         else if (key == ConsoleKey.Enter)
         {
             if (clientId == "")
@@ -167,8 +183,8 @@ public partial class App
                 (dashboardOpen, setupNote) = (true, "");
                 return;
             }
-            if (clientId.Length == 32) { setupNote = ""; SignIn(clientId); return; }
-            setupNote = $"A client ID has 32 letters and digits, this has {clientId.Length}.";
+            if (clientId.Length == 32) { (setupNote, cameBack) = ("", false); SignIn(clientId); return; }
+            setupNote = $"A Client ID has 32 letters and digits, this has {clientId.Length}. Copy it again.";
             return;
         }
         setupNote = "";
@@ -178,16 +194,14 @@ public partial class App
     {
         if (soloist.Fetching != null) return;
         setupNote = "";
-        if (key == ConsoleKey.Enter && soloist.Health is Health.Missing or Health.Expired) GetPlayer();
-        else if (key == ConsoleKey.Enter && soloist.Health == Health.NoKey) GiveKey();
-        else if (key == ConsoleKey.Enter && soloist.Health == Health.Ready)
+        if (key == ConsoleKey.Enter) switch (soloist.Health)
         {
-            soloist.KeepTrying = false;
-            settings.PlayerReady = true;
-            Remember();
-            FirstLoad();
-            Go(settings.Look == "" ? Scene.Pick : Scene.Open);
+            case Health.Missing or Health.Expired: GetPlayer(); break;
+            case Health.NoKey: GiveKey(); break;
+            case Health.Stopped: soloist.StartAgain(); break;
+            case Health.Ready: PlayerDone(); break;
         }
+        else if (char.ToLowerInvariant(ch) == 'h' && soloist.Health == Health.Unpaired) helping = !Helping;
         else if (char.ToLowerInvariant(ch) == 'f')
         {
             var folder = Path.GetDirectoryName(Soloist.Exe)!;
@@ -195,6 +209,15 @@ public partial class App
             Store.Show(folder);
         }
         else if (char.ToLowerInvariant(ch) == 'k') GiveKey();
+    }
+
+    void PlayerDone()
+    {
+        soloist.KeepTrying = false;
+        settings.PlayerReady = true;
+        Remember();
+        FirstLoad();
+        Go(settings.Look == "" ? Scene.Pick : Scene.Open);
     }
 
     void OnPickKey(ConsoleKey key, char ch)
@@ -205,24 +228,32 @@ public partial class App
         else if (ch == ' ') PlayPause();
     }
 
-    void GetPlayer() => Ask(soloist.Fetch, _ => { }, problem => { setupNote = "The download did not work: " + problem.Message.Tidy(); Say(setupNote); });
+    void GetPlayer()
+    {
+        playerNote = "";
+        Ask(soloist.Fetch, _ => { }, problem => { playerNote = "The download did not work: " + problem.Message.Tidy(); Say(playerNote); });
+    }
 
-    // The key goes from the keyboard straight to Soloist. juke never sees it.
+    // The key goes from the keyboard straight to Soloist, which asks for it in the strip at the bottom. juke never sees it.
     void GiveKey()
     {
-        if (!File.Exists(Soloist.Exe)) { setupNote = "First the player, press Enter."; return; }
+        if (!File.Exists(Soloist.Exe)) return;
         soloist.Held = true;
         soloist.Close();
+        (setupNote, helping, tapSince) = ("", null, Never);
         Store.Show(KeyPage);
-        Screen.Close();
-        Console.WriteLine($"\x1b[2J\x1b[HYour browser opens {KeyPage}\nMake a key there, copy it, paste it here with {Paste} and press Enter.\nNothing shows while you paste. The player asks for it itself, juke does not see it.\n");
+        screen.Begin(theme.Bg);
+        DrawSetup(true);
+        screen.Flush();
+        Screen.Lend(Math.Max(1, H - KeyRows + 1), Math.Min(H - 1, KeyRows - 2), theme.Text, theme.Line);
         try
         {
             using var ask = Process.Start(new ProcessStartInfo(Soloist.Exe, ["setup-api-key", "--data-dir", Soloist.Folder]) { UseShellExecute = false });
             ask!.WaitForExit();
-            if (ask.ExitCode != 0) { Console.WriteLine("\nThat did not work. Press Enter to go back to juke."); Console.ReadLine(); }
+            if (ask.ExitCode != 0) setupNote = "No key was saved.";
         }
         catch (System.ComponentModel.Win32Exception problem) { setupNote = problem.Message.Tidy(); }
+        if (setupNote != "") Say(setupNote);
         Screen.Open();
         screen.Redraw();
         soloist.Held = false;

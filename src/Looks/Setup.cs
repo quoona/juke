@@ -82,76 +82,196 @@ public partial class App
 
     const string Dashboard = "https://developer.spotify.com/dashboard", KeyPage = Dashboard + "/soloist", Redirect = "http://127.0.0.1:8888/callback";
     static readonly string Paste = Mac.On ? "Cmd+V" : "Ctrl+V";
+    const int KeyRows = 6; // The strip where Soloist asks for its key.
 
-    // One thing to do on each page. Soloist, Spotify's own player without a window, makes the sound.
-    static readonly (string Title, string[] Lines)[] Pages =
-    [
-        ("Make juke known to Spotify", ["Press Enter. Spotify's page opens, sign in there", "Create app: call it juke, write anything, tick Web API", "Redirect URI, already copied: " + Redirect, $"Save, copy the Client ID, paste it here with {Paste}"]),
-        ("Get the player", ["Press Enter. juke gets Soloist from Spotify, about 10 MB", "That is all, the next page comes by itself"]),
-        ("Give the player a key", ["Press Enter. Spotify's page for keys opens", "Make a key there and copy it", $"Come back here, paste it with {Paste} and press Enter"]),
-        ("Pick juke on your phone", ["Open Spotify on your phone, on the same Wi-Fi", "Play any song, then tap the sign for devices", "Pick the device called juke. Only this once", "Not there, or no connection? Press K, paste the key again"]),
-    ];
-
-    void DrawSetup()
-    {
-        var (x, y, edge, accent) = ((W - 66) / 2, 13, (W + 66) / 2, theme.Accent);
-        if (Night && H >= 35)
-        {
-            var (px, w) = ((W - 96) / 2, 96);
-            Land(0, W, 0);
-            Block(0, 30, W, 1, Ahead);
-            Van((W - VanLength) / 2, [0, 1, 2, 3, 4, 5], false);
-            Panel(px, 19, w, 15);
-            Block(px + 3, 42, 18, 18, 0x222a57);
-            Art(Sprites.Rest[Sprites.Ga], Sprites.Ga, px + 4, 50);
-            Text(px + 11, 31, "ga", Glow, true);
-            (x, y, edge, accent) = (px + 25, 21, px + w - 3, Glow);
-        }
-        else { Play(Sprites.Ga, x + 7, 28); Block(x, 28, 66, 1, theme.Line); y = 16; }
-
-        var (heading, lines) = Pages[SetupPage - 1];
-        Text(x, y, heading, theme.Text, true);
-        Right(edge, y, $"{SetupPage} of 5", theme.Dim);
-        for (var i = 0; i < lines.Length; i++)
-        {
-            Text(x, y + 2 + i, (i + 1).ToString(), accent);
-            Text(x + 3, y + 2 + i, lines[i], theme.Text);
-        }
-        if (scene == Scene.Login)
-        {
-            var (words, color) = signingIn != null ? (Dots(now) + " Your browser is open. Sign in there, then come back.", accent)
-                : setupNote != "" ? (setupNote, theme.Alert)
-                : dashboardOpen && clientId == "" ? ("The page is open in your browser. Come back with the Client ID.", accent)
-                : clientId.Length == 32 ? ("Press Enter to sign in.", accent) : ("It stays on this computer.", theme.Dim);
-            Text(x, y + 9, Cut(words, edge - x), color);
-            Text(x, y + 7, "Client ID", theme.Dim);
-            Fill(x + 11, y + 7, 36, Mix(theme.Line, theme.Dim, 0.25));
-            Text(x + 12, y + 7, clientId, theme.Text);
-            if (signingIn == null && Blink) Text(x + 12 + clientId.Length, y + 7, "█", accent);
-            return;
-        }
-        var health = soloist.Health;
-        var (state, tint) = health == Health.Ready ? ("Found it. Press Enter to go on.", accent)
-            : soloist.Fetching is { } share ? ($"{Dots(now)} Getting it from Spotify, {share} %", accent)
-            : setupNote != "" ? (setupNote, theme.Alert)
-            : health == Health.Stopped && soloist.LastWords.Trim() is { Length: > 0 } last ? ("It stopped: " + last.Split('\n')[^1].Tidy(), theme.Alert)
-            : health == Health.Expired ? ("The player is too old. Press Enter for the new one.", theme.Alert)
-            : health == Health.Missing ? ("Press Enter to get it.", accent)
-            : health == Health.NoKey ? ("Press Enter to make the key.", accent)
-            : health == Health.Unpaired ? (Dots(now) + " Waiting for your phone, no need to press anything.", theme.Dim)
-            : (Dots(now) + " Starting the player.", theme.Dim);
-        Text(x, y + 7, Cut(state, edge - x), tint);
-        Text(x, y + 9, Cut(SetupPage switch
-        {
-            2 => $"Or press F and put {Soloist.FileName} in the folder yourself.",
-            4 when !Mac.On => "If Windows asks about a firewall, allow private networks.",
-            _ => "juke is only the remote. Soloist, by Spotify, makes the sound."
-        }, edge - x), theme.Dim);
-    }
+    // Three things to do. Soloist, Spotify's own player without a window, makes the sound and is fetched meanwhile.
+    static readonly string[] Things = ["Your app", "The key", "One tap"];
 
     // While the player starts, the page stays where it was.
     int playerPage = 2;
-    int SetupPage => scene == Scene.Login ? 1 : playerPage = soloist.Health switch { Health.Missing or Health.Expired => 2, Health.NoKey => 3, Health.Unpaired or Health.Ready => 4, _ => playerPage };
+    int SetupPage => scene switch
+    {
+        Scene.Welcome => 0, Scene.Login => 1,
+        _ => playerPage = soloist.Health switch { Health.Missing or Health.Expired or Health.NoKey => 2, Health.Unpaired or Health.Ready => 3, _ => playerPage }
+    };
+    bool Helping => helping ?? now - tapSince > 30_000;
+
+    int left, top; // Where the words of the setup start.
+
+    void DrawSetup(bool pasting = false)
+    {
+        if (W < 80 || H < 22) { Text(0, 0, Cut(pasting ? "Paste the Soloist key, then press Enter" : "The setup needs a larger window", W), theme.Text); return; }
+        var page = pasting ? 2 : SetupPage;
+        (left, top) = (Math.Max(2, (W - 84) / 2), H < 32 ? 1 : 10 + (H - 32) / 4);
+        if (H >= 32) Waiting(page, page == 3 && soloist.Health == Health.Ready ? 3 : Math.Max(0, page - 1));
+        var room = left + 88 <= W; // For a picture beside the words.
+        if (page == 0) WelcomePage(); else if (page == 1) AppPage(room); else if (page == 2) KeyPageOf(room, pasting); else TapPage(room);
+    }
+
+    // The crew waits in the dark. Each thing that is done brings two of them into the light.
+    void Waiting(int page, int done)
+    {
+        for (var i = 0; i < W; i++) Block(i, 0, 1, i % 6 < 4 ? 3 : 2, Mix(theme.Drape, 0, Fold(i)));
+        var x = left - 6;
+        Block(x + 3, 14, 90, 1, theme.Line);
+        for (var who = 0; who < 6; who++)
+        {
+            var at = x + 11 + who * 15;
+            if (who >= done * 2) { Stamp(Sprites.Bare[who], at - 5, 6, Mix(theme.Bg, theme.Dim, 0.3)); continue; }
+            Block(at - 6, 14, 12, 1, Mix(theme.Bg, theme.Warn, 0.5));
+            Bare(who, at, 14 - Beat(who) % 2);
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            var words = (i < done ? "✓ " : i + 1 + " ") + Things[i];
+            Text(x + 18.5 + i * 30 - words.Length / 2.0, 8, words, i < done ? theme.Accent : i == page - 1 ? theme.Text : theme.Dim, i == page - 1);
+        }
+    }
+
+    void Heading(string title, params string[] why)
+    {
+        Text(left, top, title, theme.Text, true);
+        for (var i = 0; i < why.Length; i++) Text(left, top + 1 + i, why[i], theme.Dim);
+    }
+
+    // Done, to do now, or later.
+    void Todo(int y, int number, string words, int at)
+    {
+        Text(left, top + y, number < at ? "✓" : number.ToString(), number <= at ? theme.Accent : theme.Dim);
+        Text(left + 3, top + y, words, number < at ? theme.Dim : number == at ? theme.Text : Mix(theme.Dim, theme.Text, 0.5));
+    }
+
+    void Status((string Words, int Color, string Hint) state, int y = 15)
+    {
+        Text(left, top + y, Cut(state.Words, W - left - 1), state.Color);
+        Text(left, top + y + 1, Cut(state.Hint, W - left - 1), theme.Dim);
+    }
+
+    // The keys that work, and how far the player is.
+    void Bar(string keys, bool player = true)
+    {
+        var (rows, y) = H < 32 ? (1, H - 1) : (3, H - 2);
+        Block(0, (H - rows) * 2, W, rows * 2, theme.Line);
+        Text(left, y, keys, theme.Text, false, theme.Line);
+        if (!player) return;
+        var (words, color) = soloist.Fetching is { } share ? ($"{Dots(now)} Getting the player, {share} %", theme.Dim)
+            : playerNote != "" ? ("The player did not come", theme.Alert)
+            : soloist.Health is Health.Missing or Health.Expired ? ("", theme.Dim) : ("✓ Player is here", theme.Accent);
+        Text(W - left - Screen.Width(words), y, words, color, false, theme.Line);
+    }
+
+    void WelcomePage()
+    {
+        Heading("Three small things, then music", "juke is the remote. Spotify's own player makes the sound, and Spotify wants", "three things from you before it plays. Only this once.");
+        (string What, string Why)[] things = [("Your own app", "lets juke show your playlists, likes and search"), ("A key", "lets the player run on your Premium account"), ("One tap", "tells the player whose Spotify it is")];
+        for (var i = 0; i < 3; i++)
+        {
+            Text(left, top + 4 + i * 2, (i + 1).ToString(), theme.Accent);
+            Text(left + 3, top + 4 + i * 2, things[i].What, theme.Text, true);
+            Text(left + 19, top + 4 + i * 2, things[i].Why, theme.Text);
+        }
+        Text(left, top + 11, "Have ready", theme.Warn);
+        Text(left + 19, top + 11, "Spotify Premium", theme.Text);
+        Text(left + 19, top + 12, "Spotify on your phone, on the same Wi-Fi as this computer", theme.Text);
+        Status(("Press Enter to start.", theme.Accent, "juke gets the player from Spotify meanwhile, about 10 MB."));
+        Bar("Enter start    Q quit", false);
+    }
+
+    void AppPage(bool room)
+    {
+        var at = signingIn != null || clientId.Length == 32 ? 4 : clientId != "" ? 3 : dashboardOpen ? 2 : 1;
+        Heading("Make your own app at Spotify", "With it juke can show your playlists, your likes and search.");
+        Todo(3, 1, "Press Enter, Spotify's page opens. Sign in there", at);
+        Todo(4, 2, "Click Create app and fill it in like this:", at);
+        (string Field, string Words)[] form = [("App name", "juke"), ("Description", "anything you like"), ("Website", "leave it empty"), ("Redirect URI", Redirect), ("", $"copied for you: {Paste}, then click Add"), ("Terms", "tick the box, then click Save")];
+        for (var i = 0; i < form.Length; i++)
+        {
+            Text(left + 3, top + 5 + i, form[i].Field, theme.Dim);
+            Text(left + 18, top + 5 + i, form[i].Words, form[i].Field == "" ? theme.Accent : theme.Text);
+        }
+        Todo(11, 3, $"Copy the Client ID and paste it here with {Paste}", at);
+        Text(left + 3, top + 13, "Client ID", theme.Dim);
+        Fill(left + 14, top + 13, 36, Mix(theme.Line, theme.Dim, 0.25));
+        Text(left + 15, top + 13, clientId, theme.Text);
+        if (signingIn == null && Blink) Text(left + 15 + clientId.Length, top + 13, "█", theme.Accent);
+        if (room)
+        {
+            // The form, with its buttons lit when it is their turn.
+            var (x, py, off, lit) = (left + 62, (top + 3) * 2 + 1, Mix(theme.Bg, theme.Dim, 0.3), at is 2 or 3 ? theme.Accent : Mix(theme.Bg, theme.Dim, 0.3));
+            Block(x, py, 24, 17, Mix(theme.Line, theme.Dim, 0.25)); Block(x + 1, py + 3, 22, 13, theme.Bg);
+            Block(x + 1, py + 1, 1, 1, theme.Alert); Block(x + 3, py + 1, 1, 1, theme.Warn); Block(x + 5, py + 1, 17, 1, theme.Line);
+            foreach (var (y, w) in new[] { (4, 12), (6, 18), (8, 18), (10, 12) }) Block(x + 3, py + y, w, 1, off);
+            Block(x + 17, py + 10, 4, 1, lit); Block(x + 3, py + 13, 1, 1, lit); Block(x + 5, py + 13, 8, 1, off); Block(x + 16, py + 12, 5, 3, lit);
+        }
+        Status(signingIn != null ? (Dots(now) + " Your browser is open. Say yes there, then come back.", theme.Accent, "Does it show an error instead? Press Esc and check the Client ID.")
+            : setupNote != "" ? (setupNote, theme.Alert, "")
+            : clientId == "" ? (dashboardOpen ? "The page is open in your browser. Come back with the Client ID." : "Press Enter to open the page.", theme.Accent, "")
+            : clientId.Length < 32 ? ("It stays on this computer.", theme.Dim, "")
+            : cameBack ? ("Check the Client ID, or press Enter to try again.", theme.Accent, "Is the Redirect URI above in the list at Spotify? It needs the click on Add.")
+            : ("Press Enter to sign in.", theme.Accent, ""));
+        Bar(signingIn != null ? "Esc change the Client ID" : clientId == "" ? "Enter open the page    Esc back" : "Enter sign in    Esc back");
+    }
+
+    static readonly string[] KeyArt = [".TTTTT..............", "TT...TT.............", "T.....TTTTTTTTTTTTTT", "T.....TTTTTTTTTTTTTT", "TT...TT......TT..TT.", ".TTTTT.......TT..TT."];
+
+    void KeyPageOf(bool room, bool pasting)
+    {
+        var at = pasting ? 3 : soloist.Health is Health.Starting or Health.Stopped ? 4 : 1;
+        Heading("Get a key for the player", "It shows Spotify that the player may run on your Premium account.");
+        Todo(3, 1, "Press Enter, the key page opens. Same site as before", at);
+        Todo(4, 2, "Accept the terms if it asks, make a key and copy it", at);
+        Todo(5, 3, $"Paste it here with {Paste} and press Enter", at);
+        Text(left + 3, top + 8, "Nothing shows while you paste, that is how it should be:", pasting ? theme.Warn : theme.Dim);
+        Text(left + 3, top + 9, "the player reads the key itself, juke never sees it.", pasting ? theme.Warn : theme.Dim);
+        if (room) { Stamp(KeyArt, left + 64, (top + 5) * 2 - Tick(500) % 2, theme.Warn); Block(left + 62, (top + 9) * 2, 24, 1, theme.Line); }
+        if (!pasting) { Status(PlayerState()); Bar(soloist.Health switch { Health.NoKey => "Enter open the page", Health.Stopped => "Enter start it again    K another key", Health.Missing or Health.Expired when soloist.Fetching == null => "Enter get the player    F open its folder", _ => "" }); return; }
+        Status(("Paste the key down here, then press Enter.", theme.Accent, "Ctrl+C goes back."), 12); // Above the strip, in the smallest window too.
+        Block(0, (H - KeyRows) * 2, W, KeyRows * 2, theme.Line);
+    }
+
+    static readonly string[] DevicesIcon = ["TTTTTTTT...", "T......T...", "T...TTTTTTT", "T...T.....T", "T...T.TTT.T", "TTT.T.T.T.T", "....T.TTT.T", ".TT.TTTTTTT"];
+
+    void TapPage(bool room)
+    {
+        var found = soloist.Health == Health.Ready;
+        Heading("Show the player who you are", "The player has no window, so it cannot ask you to sign in.", "A Spotify app where you are signed in already does that: one tap, once.", "After that you can put the phone away, the player remembers you.");
+        if (Helping && !found)
+        {
+            Text(left, top + 5, "juke is not in the list?", theme.Warn, true);
+            string[] help = ["Same Wi-Fi? A guest Wi-Fi often keeps devices apart", "VPN on? Turn it off for a moment, phone and computer", Mac.On ? "A firewall on this Mac? Let the player through" : "Windows asked about a firewall? Allow private networks", "Still nothing? Press K and paste the key again"];
+            for (var i = 0; i < help.Length; i++) { Text(left, top + 7 + i, "·", theme.Warn); Text(left + 3, top + 7 + i, help[i], theme.Text); }
+        }
+        else
+        {
+            string[] steps = ["Phone on the same Wi-Fi as this computer", "Open Spotify there and play any song", "Tap the devices icon, next to the song", "Tap juke in the list"];
+            for (var i = 0; i < steps.Length; i++) { Text(left, top + 5 + i, found ? "✓" : (i + 1).ToString(), theme.Accent); Text(left + 3, top + 5 + i, steps[i], found ? theme.Dim : theme.Text); }
+            Text(left, top + 11, "No phone? Spotify on a tablet or another computer works too.", theme.Dim);
+        }
+        if (room)
+        {
+            // A phone, and large beside it the icon to look for.
+            var (x, py, off) = (left + 62, (top + 5) * 2, Mix(theme.Bg, theme.Dim, 0.3));
+            Block(x, py, 11, 19, theme.Dim); Block(x + 1, py + 2, 9, 14, theme.Bg); Block(x + 2, py + 3, 7, 6, 0xe8953f);
+            Block(x + 2, py + 10, 6, 1, off); Block(x + 2, py + 12, 3, 1, off); Block(x + 7, py + 13, 2, 2, Blink ? theme.Text : theme.Accent); Block(x + 5, py + 17, 1, 1, theme.Bg);
+            Text(x + 14, top + 6, "This icon", theme.Warn);
+            Stamp(DevicesIcon, x + 14, py + 5, theme.Accent);
+        }
+        Status(PlayerState());
+        Bar(soloist.Health switch { Health.Unpaired => Helping ? "H the steps again    K paste the key again" : "H help", Health.Stopped => "Enter start it again    K paste the key again", _ => "" });
+    }
+
+    (string, int, string) PlayerState() => soloist.Fetching is { } share ? ($"{Dots(now)} The player is still on its way, {share} %.", theme.Accent, "")
+        : soloist.Health switch
+        {
+            Health.Missing or Health.Expired when playerNote != "" => (playerNote, theme.Alert, $"Press Enter to try again, or F and put {Soloist.FileName} in the folder yourself."),
+            Health.Expired => ("The player is too old. Press Enter for the new one.", theme.Alert, ""),
+            Health.Missing => ("Press Enter to get the player from Spotify, about 10 MB.", theme.Accent, ""),
+            Health.Stopped => ("The player stopped" + (soloist.LastWords.Trim() is { Length: > 0 } last ? ": " + last.Split('\n')[^1].Tidy() : "."), theme.Alert, "Press Enter to start it again."),
+            Health.NoKey => setupNote != "" ? (setupNote, theme.Alert, "Press Enter to open the key page again.") : ("Press Enter to open the key page.", theme.Accent, ""),
+            Health.Unpaired => (Dots(now) + " Waiting for your tap. Nothing to press here.", theme.Accent, Helping ? "juke goes on by itself as soon as you pick it." : "Not in the list? Press H."),
+            Health.Ready => ("Got it. You can put the phone away.", theme.Accent, ""),
+            _ => (Dots(now) + " Starting the player.", theme.Dim, "")
+        };
 
     // The whole window is the preview, live, with a small strip to choose from.
     void DrawPick()
@@ -162,7 +282,7 @@ public partial class App
         var (y, back, tx) = (H - 3, Mix(theme.Bg, theme.Accent, 0.16), 16);
         for (var i = 0; i < 3; i++) Fill(0, y + i, W, back);
         Text(2, y, "Pick a look", theme.Text, true);
-        Right(W - 2, y, "5 of 5", theme.Dim);
+        Right(W - 2, y, "The band is complete", theme.Dim);
         for (var i = 0; i < 3; i++)
         {
             var look = Theme.All[i];

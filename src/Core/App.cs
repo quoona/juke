@@ -8,7 +8,7 @@ namespace Juke;
 // The window: what it knows, its clock and its loop. What keys do is in Keys.cs, talking to Spotify is in Remote.cs.
 public partial class App
 {
-    enum Scene { Login, Player, Pick, Open, Main }
+    enum Scene { Welcome, Login, Player, Pick, Open, Main }
 
     record Row(string Left, string Mid, string Right, string Command, Action Go, Track? Track = null, bool Live = false);
     record Bad(string What, string Help);
@@ -55,8 +55,10 @@ public partial class App
     int thrower, solo = -1;
     Track? before;
     Carry? carry;
-    string notice = "", setupNote = "", clientId = "";
-    bool dashboardOpen;
+    string notice = "", setupNote = "", playerNote = "", clientId = "";
+    bool dashboardOpen, cameBack; // cameBack: from the browser, without a sign-in.
+    bool? helping; // Null: when it takes too long.
+    double tapSince = Never, pairedAt = Never;
 
     public App()
     {
@@ -79,6 +81,7 @@ public partial class App
     bool Asleep => !music.Playing && !Offline && now - stopped > Doze;
     bool Looking => tab == 3 && query.Trim() != "" && results == null;
     bool SignedOut => !spotify.SignedIn;
+    bool Setup => scene is Scene.Welcome or Scene.Login or Scene.Player;
     int NoticeWidth => now - noticeAt < 2500 ? Screen.Width(notice) : 0;
     string DeviceWords => elsewhere?.Name ?? "this " + Store.Computer;
     string FromName => music.ContextName != "" ? music.ContextName : music.Track.Album != "" ? music.Track.Album : "Spotify";
@@ -112,8 +115,8 @@ public partial class App
     public void Run()
     {
         Listen();
-        scene = !spotify.SignedIn ? Scene.Login : !settings.PlayerReady ? Scene.Player : settings.Look == "" ? Scene.Pick : Scene.Open;
-        soloist.KeepTrying = scene is Scene.Login or Scene.Player;
+        scene = !spotify.SignedIn ? settings.ClientId == "" ? Scene.Welcome : Scene.Login : !settings.PlayerReady ? Scene.Player : settings.Look == "" ? Scene.Pick : Scene.Open;
+        soloist.KeepTrying = Setup;
         sample.Position = 60_000;
         sample.Play(true);
         _ = Task.Run(soloist.RunAsync);
@@ -180,7 +183,7 @@ public partial class App
     {
         var latest = Math.Max(Math.Max(Math.Max(swapAt, arrived), Math.Max(changed, stopped)), Math.Max(Math.Max(heartAt, mixAt), Math.Max(woke, offAt)));
         if (scene == Scene.Open || solo >= 0 || carry != null || Looking || now - latest < 1600 || Math.Abs(music.Share - shown) > 0.004) return 33;
-        if (typing || scene is Scene.Login or Scene.Player) return 100;
+        if (typing || Setup) return 100;
         if (!Roomy || !Crew) return music.Playing ? 200 : 400;
         return Offline ? 80 : music.Playing ? Night ? 90 : 75 : Asleep ? 350 : 200;
     }
@@ -193,6 +196,7 @@ public partial class App
         last = now;
         moving = false;
         if (scene == Scene.Open) AdvanceOpening(step);
+        if (scene == Scene.Player) AdvancePlayer();
         if (scene is Scene.Main or Scene.Pick)
         {
             Keep();
@@ -227,6 +231,15 @@ public partial class App
         if (loaded >= 1) loadedAt = now;
     }
 
+    // The phone does the last thing, so nobody has to press anything here. Long enough to read that it worked.
+    void AdvancePlayer()
+    {
+        if (SetupPage == 3 && tapSince == Never) tapSince = now;
+        if (soloist.Health != Health.Ready) pairedAt = Never;
+        else if (pairedAt == Never) pairedAt = now;
+        else if (now - pairedAt > 2200) PlayerDone();
+    }
+
     void Go(Scene next) => (scene, sceneStart) = (next, now);
 
     void Draw()
@@ -234,8 +247,8 @@ public partial class App
         screen.Begin(theme.Bg);
         spots.Clear();
         crewSpots.Clear();
-        if (scene is Scene.Login or Scene.Player) DrawSetup();
-        else if (!Roomy) { if (scene == Scene.Open) Go(Scene.Main); DrawMini(); }
+        if (Setup) DrawSetup();
+        else if (!Roomy) { if (scene is Scene.Open or Scene.Pick) Go(Scene.Main); DrawMini(); }
         else if (scene == Scene.Open) DrawOpening();
         else if (scene == Scene.Pick) DrawPick();
         else { DrawMain(); if (solo >= 0) DrawSolo(); else if (help) DrawHelp(); }

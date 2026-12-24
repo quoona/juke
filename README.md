@@ -44,25 +44,25 @@ curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
   <img src="docs/demo.gif" alt="juke playing No Merge on Friday: the next song, a like, back again, then the other two looks" width="830">
 </p>
 
-juke opens by itself and leads you through the rest, one page at a time. That is needed only once:
+juke opens by itself and leads you through three small things, one page at a time. That is needed only once, and the player comes by itself meanwhile:
 
 <p align="center">
-  <img src="docs/setup.png" alt="Four pages of the setup: a client ID, the player, its key, and your phone" width="830">
+  <img src="docs/setup.png" alt="Four pages of the setup: what is needed and why, a client ID, the key for the player, and one tap on your phone" width="830">
 </p>
 
-1. Make juke known to Spotify, with a client ID of your own
-2. Get Soloist, the player, straight from Spotify
-3. Give it a key of your own
-4. Pick `juke` once in Spotify on your phone, on the same Wi-Fi
-5. Pick a look
+1. **Your own app** at Spotify, for its client ID: lets juke show your playlists, likes and search
+2. **A key** for Soloist, the player: lets it run on your Premium account
+3. **One tap** on `juke` in Spotify on your phone, on the same Wi-Fi: tells the player whose Spotify it is
 
-Shown on Windows, a Mac differs a little. The client ID and the key are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
+Why the phone? The player has no window, so it cannot ask you to sign in. A Spotify app where you are signed in already does that for it, once. A tablet or another computer with Spotify works too.
+
+Then pick a look. Shown on Windows, a Mac differs a little. The client ID and the key are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
 
 ### What you need
 
 | | What |
 |---|---|
-| **Spotify** | Premium, and the Spotify app on your phone for the first start |
+| **Spotify** | Premium, and the Spotify app on your phone, a tablet or another computer for the first start |
 | **Windows** | Windows 11, or Windows 10 with Windows Terminal. 64-bit Intel or AMD. Album art needs Windows Terminal 1.22 or newer. |
 | **Mac** | Apple Silicon (M1 or newer) and macOS 13 or newer. Album art shows in iTerm2, Ghostty, Kitty and WezTerm, not in the Terminal of macOS. |
 

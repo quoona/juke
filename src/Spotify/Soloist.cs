@@ -253,6 +253,7 @@ public sealed class Soloist(Action<Action> post)
 
     // How much of a download is here, in percent, null when there is none.
     public int? Fetching { get; private set; }
+    static readonly TimeSpan Quiet = TimeSpan.FromSeconds(20);
 
     // Straight from Spotify: it may not be passed on by anyone else.
     static readonly string Source = Spotify.Local("JUKE_SOLOIST_FROM") ?? "https://soloist-builds.spotifycdn.com/soloist_release_" + (Mac.On ? "osx_arm64.tar.gz" : "windows_x86_64.zip");
@@ -267,15 +268,18 @@ public sealed class Soloist(Action<Action> post)
             if (Directory.Exists(fresh)) Directory.Delete(fresh, true);
             Directory.CreateDirectory(fresh);
             var package = Path.Combine(fresh, "package");
-            using (var web = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
-            using (var answer = await web.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead))
+            // A slow line may take its time, one that says nothing at all may not.
+            using var patience = new CancellationTokenSource(Quiet);
+            using (var web = new HttpClient())
+            using (var answer = await web.GetAsync(Source, HttpCompletionOption.ResponseHeadersRead, patience.Token))
             {
                 answer.EnsureSuccessStatusCode();
                 await using var from = await answer.Content.ReadAsStreamAsync();
                 await using var to = File.Create(package);
                 var (buffer, done, whole) = (new byte[128 * 1024], 0L, answer.Content.Headers.ContentLength ?? 11_000_000);
-                while (await from.ReadAsync(buffer) is > 0 and var got)
+                while (await from.ReadAsync(buffer, patience.Token) is > 0 and var got)
                 {
+                    patience.CancelAfter(Quiet);
                     await to.WriteAsync(buffer.AsMemory(0, got));
                     done += got;
                     Fetching = (int)Math.Min(99, done * 100 / whole);
@@ -294,6 +298,7 @@ public sealed class Soloist(Action<Action> post)
             foreach (var file in Directory.GetFiles(Path.GetDirectoryName(player)!).OrderBy(f => f == player)) File.Move(file, Path.Combine(Path.GetDirectoryName(Exe)!, Path.GetFileName(file)), true);
             return true;
         }
+        catch (OperationCanceledException) { throw new TimeoutException("nothing came for a while. Is the internet on?"); }
         finally
         {
             try { Directory.Delete(fresh, true); } catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }

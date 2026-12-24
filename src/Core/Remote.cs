@@ -540,14 +540,14 @@ public partial class App
         var stop = signingIn = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         Call(async () => { await spotify.SignIn(id, stop.Token); return true; }, _ =>
         {
-            (signingIn, wrongKey, settings.ClientId, setupNote) = (null, false, id, "");
+            (signingIn, wrongKey, cameBack, settings.ClientId, setupNote) = (null, false, false, id, "");
             Remember();
             Say("Signed in");
             if (scene != Scene.Login) { FirstLoad(); return; }
             if (settings.PlayerReady) { FirstLoad(); Go(Scene.Main); } else Go(Scene.Player);
         }, problem =>
         {
-            signingIn = null;
+            (signingIn, cameBack) = (null, true);
             setupNote = problem is OperationCanceledException ? "" : problem.Message.Tidy();
             if (problem is OperationCanceledException && scene == Scene.Main) Say("Not signed in");
         });

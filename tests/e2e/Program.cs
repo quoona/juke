@@ -5,7 +5,7 @@ using JukeCheck;
 // This program is also the pretend soloist.exe and the pretend browser.
 if (args.Contains("setup-api-key"))
 {
-    Console.Write("Enter your Spotify Soloist API key: ");
+    Console.Write("Paste your API key and press Enter.\nInput is hidden. No characters will appear as you type or paste.\nAPI key: ");
     var key = Console.ReadLine();
     if (string.IsNullOrWhiteSpace(key)) return 1;
     Directory.CreateDirectory(args[^1]);
@@ -16,6 +16,7 @@ if (args.Contains("--ws"))
 {
     var data = args[Array.IndexOf(args, "--data-dir") + 1];
     if (!File.Exists(Path.Combine(data, "key"))) { Console.Error.WriteLine("error: no API key found, run setup-api-key first"); return 1; }
+    if (File.Exists(Path.Combine(data, "ill"))) { Console.Error.WriteLine("error: no sound device"); return 3; }
     File.WriteAllText(Path.Combine(data, "volume"), args[Array.IndexOf(args, "--initial-volume") + 1]);
     File.WriteAllText(Path.Combine(data, "soloist.pid"), Environment.ProcessId.ToString());
     File.WriteAllText(Path.Combine(data, "ws.port"), Environment.GetEnvironmentVariable("JUKECHECK_PORT"));
@@ -158,32 +159,41 @@ class Checks(string[] args)
     {
         world.Paired = false;
         Open();
-        See("1 of 5", 5000);
+        const string good = "0123456789abcdef0123456789abcdef", asks = "API key:";
+        See("Three small things", 5000); See("Have ready"); Shot("setup0");
         if (term.App.HasExited) throw new InvalidOperationException("It does not start.");
+        // The player comes by itself while the first thing is done. This time it gets stuck on the way.
+        world.Stuck = true; Key(Enter); See("Make your own app"); See("Getting the player, 37 %");
         Key(Enter); See("The page is open in your browser");
         Ok(Until(() => Opened("https://developer.spotify.com/dashboard\n") && Opened("copy http://127.0.0.1:8888/callback\n")), "opens the page, with the redirect URI ready to paste");
+        Never("Web API", "Spotify's form does not ask for it any more"); Shot("setup1");
         Type("123"); Key(Enter);
         See("this has 3");
-        Key("\x7f\x7f\x7f");
-        Type("0123456789abcdef0123456789abcdef"); See("Press Enter to sign in"); Shot("setup1"); Key(Enter);
-        See("2 of 5", 8000); See("Press Enter to get it", 5000); Shot("setup2");
+        Type("bad" + good[3..]); See("Does it show an error instead?"); Key(Esc, 200); See("Check the Client ID"); See("the click on Add");
+        Type(good);
+        See("Get a key for the player", 8000); See("✓ Your app");
         Ok(Until(() => Opened("stranger: 400\n")), "an answer without the right state does not sign in");
-        world.Slow = 1200; Key(Enter, 300); See("Getting it from Spotify"); world.Slow = 60;
-        See("The download did not work", 5000); See("2 of 5");
-        Pack(); Key(Enter); See("3 of 5", 15000); Shot("setup3");
+        See("still on its way, 37 %"); See("nothing came for a while", 25_000); See("The player did not come"); world.Stuck = false;
+        Key(Enter, 300); See("The download did not work"); See("Press Enter to try again");
+        Pack(); Key(Enter); See("Press Enter to open the key page", 15000); See("✓ Player is here"); Shot("setup2");
         Ok(!Directory.Exists(Path.Combine(folder, "soloist", "new")), "nothing of the download stays behind");
         Key(Enter, 300);
-        Ok(Until(() => term.Console.Contains("Enter your Spotify Soloist API key"), 5000), "asks for the key"); Ok(Until(() => Opened("https://developer.spotify.com/dashboard/soloist\n")), "opens the page for keys");
-        Type("secret"); Key(Enter);
-        See("4 of 5", 8000); See("Waiting for your phone", 5000);
-        Shot("setup4");
-        Key(Enter, 200);
-        See("4 of 5");
-        Key("k", 300); Ok(Until(() => term.Console.Split("Enter your Spotify Soloist API key").Length > 2, 5000), "K asks for the key again");
-        Type("secret"); Key(Enter); See("4 of 5", 8000); See("Waiting for your phone", 5000);
+        Ok(Until(() => term.Console.Contains(asks), 5000), "asks for the key"); Ok(Until(() => Opened("https://developer.spotify.com/dashboard/soloist\n")), "opens the page for keys");
+        See("Paste the key down here"); See("Ctrl+C goes back"); See("juke never sees it"); Shot("setup2-key");
+        Key(Enter); See("No key was saved", 5000);
+        var ill = Path.Combine(folder, "data", "soloist", "ill"); Directory.CreateDirectory(Path.GetDirectoryName(ill)!); File.WriteAllText(ill, "");
+        Key(Enter, 300); Ok(Until(() => term.Console.Split(asks).Length > 2, 5000), "asks for the key again");
+        Type("secret"); Key(Enter); See("The player stopped: error: no sound device", 8000); Shot("setup2-stopped");
+        // It tries again by itself after 2.5 s, Enter is faster.
+        File.Delete(ill); Ok(Until(() => term.Has("The player stopped"), 5000), "still down"); Key(Enter);
+        See("Show the player who you are", 8000); See("Waiting for your tap", 5000); See("✓ The key");
+        Shot("setup3");
+        Key(Enter, 200); See("Waiting for your tap");
+        Key("h", 200); See("guest Wi-Fi"); Shot("setup3-help"); Key("h", 200); See("Tap the devices icon"); Never("guest Wi-Fi", "after H again");
+        Key("k", 300); Ok(Until(() => term.Console.Split(asks).Length > 3, 5000), "K asks for the key again");
+        Type("secret"); Key(Enter); See("Waiting for your tap", 8000);
         world.Pair();
-        See("Found it");
-        Key(Enter);
+        See("Got it. You can put the phone away"); See("✓ One tap"); Shot("setup3-found");
         See("Pick a look"); See("A song goes here");
         Key(RightKey, 300); See("One calm row"); Shot("pick");
         Key(RightKey, 300); See("A van at night");
@@ -381,8 +391,8 @@ class Checks(string[] args)
     void RealSoloist()
     {
         Environment.SetEnvironmentVariable("JUKE_SOLOIST_FROM", null);
-        Open(); See("1 of 5", 5000); Type("0123456789abcdef0123456789abcdef"); Key(Enter); See("Press Enter to get it", 8000); Key(Enter);
-        See("3 of 5", 60_000); See("Press Enter to make the key", 10_000);
+        Open(); See("Three small things", 5000); Key(Enter); See("Make your own app"); Type("0123456789abcdef0123456789abcdef");
+        See("Get a key for the player", 8000); See("Press Enter to open the key page", 60_000);
         Thread.Sleep(500); var players = Process.GetProcessesByName("soloist").Select(p => p.Id).ToHashSet(); var starts = 0; for (var i = 0; i < 80; i++) { starts += Process.GetProcessesByName("soloist").Count(p => players.Add(p.Id)); Thread.Sleep(100); }
         Ok(starts == 0, $"does not start again and again without a key ({starts})");
         Key(Enter, 300); Ok(Until(() => term.Console.Contains("API key", StringComparison.OrdinalIgnoreCase), 5000), "Soloist asks for its key"); Thread.Sleep(500);
