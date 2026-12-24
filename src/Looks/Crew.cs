@@ -330,6 +330,14 @@ public partial class App
     bool Blink => Tick(500) % 2 == 0;
     string LikeWords => liked == true ? "♥ Liked" : "♡ Not liked";
     int LikeColor => liked == true ? theme.Alert : theme.Dim;
+
+    // What looks like a button is one.
+    void Like(int x, int y)
+    {
+        Text(x, y, LikeWords, LikeColor);
+        OnClick(x, y, LikeWords.Length, 1, ToggleLike);
+    }
+
     string RepeatWord => "REPEAT " + (music.Repeat switch { "off" => "OFF", "track" => "ONE", _ => "ON" });
 
     // The everyday keys, the same in every look. The rest is behind ?.
@@ -358,18 +366,20 @@ public partial class App
         var mid = x + w / 2;
         Right(mid - 2, y, "[S] SHUFFLE " + (music.Shuffle ? "ON" : "OFF"), music.Shuffle ? theme.Accent : theme.Dim);
         Text(mid + 2, y, "[R] " + RepeatWord, music.Repeat != "off" ? theme.Accent : theme.Dim);
-        OnClick(mid - 17, y, 15, 1, () => Press('s'));
-        OnClick(mid + 2, y, 14, 1, () => Press('r'));
+        OnClick(mid - 17, y, 15, 1, ToggleShuffle);
+        OnClick(mid + 2, y, 14, 1, NextRepeat);
     }
 
     void Volume(int x, int y, int lit, bool number = false)
     {
         Text(x, y, "VOL", theme.Dim);
         for (var i = 0; i < 10; i++) Text(x + 4 + i, y, "■", i < music.Volume / 10.0 ? lit : theme.Line);
+        var zero = x + 3;
+        spots.Add(new Spot(x + 4, y, 10, 1, cx => SetVolume((cx - zero) * 10)));
         if (number) { Text(x + 15, y, music.Volume.ToString(), theme.Dim); x += 4; }
         Text(x + 15, y, "[- +]", theme.Dim);
-        OnClick(x + 16, y, 1, 1, () => Press('-'));
-        OnClick(x + 18, y, 1, 1, () => Press('+'));
+        OnClick(x + 16, y, 1, 1, () => SetVolume(music.Volume - 10));
+        OnClick(x + 18, y, 1, 1, () => SetVolume(music.Volume + 10));
     }
 
     void SeekBar(int x, int y, int w, int h, int left, int wide) => spots.Add(new Spot(x, y, w, h, cx => SeekTo((int)(Math.Clamp((cx - left) / (double)wide, 0, 0.999) * music.Track.Ms))));

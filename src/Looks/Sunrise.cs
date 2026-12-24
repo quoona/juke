@@ -108,8 +108,13 @@ public partial class App
         Text(under, ty++, Cut(music.Track.Artist, W - 2 - under), theme.Text);
         Text(under, ty++, Cut(music.Track.Album, W - 2 - under), theme.Dim);
         ty = Crew ? ty + 1 : y;
-        Text(side, ty++, LikeWords, LikeColor);
-        Text(side, ty++, $"Volume {music.Volume}%   - +", theme.Dim);
+        Like(side, ty++);
+        var volume = $"Volume {music.Volume}%   ";
+        OnClick(side + volume.Length, ty, 1, 1, () => SetVolume(music.Volume - 10));
+        OnClick(side + volume.Length + 2, ty, 1, 1, () => SetVolume(music.Volume + 10));
+        Text(side, ty++, volume + "- +", theme.Dim);
+        OnClick(side, ty, 15, 1, ToggleShuffle);
+        OnClick(side, ty + 1, 15, 1, NextRepeat);
         Text(side, ty++, $"Shuffle {(music.Shuffle ? "on " : "off")}   S", music.Shuffle ? theme.Accent : theme.Dim);
         Text(side, ty, $"Repeat {music.Repeat switch { "off" => "off", "track" => "one", _ => "on " }}    R", music.Repeat != "off" ? theme.Accent : theme.Dim);
         Rule(2, H - 3, w, theme.Line);

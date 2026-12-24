@@ -264,7 +264,7 @@ public partial class App
             foreach (var line in title) Text(tx, yy++, line, theme.Text, true);
             Text(tx, yy++, Cut(title.Count > 1 && track.Album != "" ? $"{track.Artist}, {track.Album}" : track.Artist, tw), theme.Text);
             if (title.Count < 2) Text(tx, yy++, Cut(track.Album, tw), theme.Dim);
-            Text(tx, yy, LikeWords, LikeColor);
+            Like(tx, yy);
             Volume(tx, y + 7, Glow);
             Deck(tx, (y + 9) * 2, 55);
         }
@@ -277,7 +277,7 @@ public partial class App
             var (tx, yy) = (Math.Min(9, 2 + (left - size) / 2), y + 4 + size / 2);
             Text(tx, yy++, Cut(track.Title, left - tx), theme.Text, true);
             Text(tx, yy++, Cut(track.Album == "" ? track.Artist : $"{track.Artist}, {track.Album}", left - tx), theme.Dim);
-            Text(tx, yy, LikeWords, LikeColor);
+            Like(tx, yy);
             if (tight) Volume(tx, yy + 1, Glow); else Volume(left - 21, yy, Glow);
         }
         var bx = left + 7;

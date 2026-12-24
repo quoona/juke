@@ -146,7 +146,7 @@ public partial class App
         foreach (var line in Wrap(music.Track.Title, 25, 2)) Text(3, y++, line, theme.Text, true);
         Text(3, y++, Cut(music.Track.Artist, 25), theme.Dim);
         Text(3, y++, Cut(music.Track.Album, 25), theme.Dim);
-        Text(3, ++y, LikeWords, LikeColor);
+        Like(3, ++y);
         Volume(3, ++y, theme.Text, true);
         var hint = Math.Max(y + 2, H - 14);
         foreach (var (key, name, press) in Hints(H - 4 - hint, _ => 1))
