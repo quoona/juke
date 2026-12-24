@@ -1,5 +1,7 @@
 # juke-install
 
+[![juke, with its crew of six on stage](https://raw.githubusercontent.com/quoona/juke/main/docs/banner.png)](https://github.com/quoona/juke)
+
 The install scripts of [juke](https://github.com/quoona/juke), a small pixel player for Spotify in the terminal.
 
 Windows, in PowerShell:
