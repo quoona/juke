@@ -43,6 +43,7 @@ public partial class App
             case Scene.Player: OnPlayerKey(key, ch); return;
             case Scene.Open: (loaded, loadedAt) = (1, now - 1100); return;
             case Scene.Pick: OnPickKey(key, ch); return;
+            case Scene.Offer: if (key == ConsoleKey.Enter) MakeApp(); else if (key == ConsoleKey.Escape) Go(Scene.Main); else if (ch == ' ') PlayPause(); return;
         }
         if (solo >= 0)
         {
@@ -66,8 +67,8 @@ public partial class App
             case ConsoleKey.End: row = most; return;
             case ConsoleKey.RightArrow: OpenTab(tab + 1); return;
             case ConsoleKey.LeftArrow: OpenTab(tab - 1); return;
-            case ConsoleKey.Enter: if (row < RowCount) RowAt(row).Go(); return;
-            case ConsoleKey.Escape: if (opened != null) { (opened, row) = (null, openedRow); } return;
+            case ConsoleKey.Enter: if (Inviting) MakeApp(); else if (row < RowCount) RowAt(row).Go(); return;
+            case ConsoleKey.Escape: if (Inviting) OpenTab(0); else if (opened != null) (opened, row) = (null, openedRow); return;
         }
         switch (char.ToLowerInvariant(ch))
         {
@@ -147,9 +148,20 @@ public partial class App
     void OpenTab(int next)
     {
         (tab, row, opened, eager) = (Mod(next, Tabs.Length), 0, null, false);
-        typing = tab == 3;
+        typing = tab == 3 && !NoApp;
         if (tab == 2 && likes.Total < 0) More(likes, null);
-        if (tab == 4) FindDevices();
+        if (tab == 4 && !NoApp) FindDevices();
+    }
+
+    // These tabs stay empty until there is an app.
+    bool Inviting => NoApp && tab != 0;
+    void MakeApp() { (clientId, cameBack) = ("", false); OpenForm(); Go(Scene.Login); }
+
+    void OpenForm()
+    {
+        Store.Copy(Redirect);
+        Store.Show(Dashboard);
+        (dashboardOpen, setupNote) = (true, "");
     }
 
     // ---- setup
@@ -160,13 +172,13 @@ public partial class App
         if (key != ConsoleKey.Enter) return;
         // It comes while the first thing is being done.
         if (soloist.Fetching == null && (!File.Exists(Soloist.Exe) || soloist.Health == Health.Expired)) GetPlayer();
-        Go(Scene.Login);
+        Go(Scene.Player);
     }
 
     void OnLoginKey(ConsoleKey key, char ch)
     {
         if (signingIn != null) { if (key == ConsoleKey.Escape) signingIn.Cancel(); return; }
-        if (key == ConsoleKey.Escape) { Go(settings.ClientId != "" && settings.PlayerReady ? Scene.Main : Scene.Welcome); return; }
+        if (key == ConsoleKey.Escape) { Go(Scene.Main); return; }
         if (key == ConsoleKey.Backspace) { if (clientId != "") clientId = clientId[..^1]; }
         else if (char.IsAsciiHexDigit(ch))
         {
@@ -177,13 +189,7 @@ public partial class App
         }
         else if (key == ConsoleKey.Enter)
         {
-            if (clientId == "")
-            {
-                Store.Copy(Redirect);
-                Store.Show(Dashboard);
-                (dashboardOpen, setupNote) = (true, "");
-                return;
-            }
+            if (clientId == "") { OpenForm(); return; }
             if (clientId.Length == 32) { (setupNote, cameBack) = ("", false); SignIn(clientId); return; }
             setupNote = $"A Client ID has 32 letters and digits, this has {clientId.Length}. Copy it again.";
             return;
@@ -218,14 +224,17 @@ public partial class App
         settings.PlayerReady = true;
         Remember();
         FirstLoad();
-        Go(settings.Look == "" ? Scene.Pick : Scene.Open);
+        if (settings.Look == "") Go(Scene.Pick); else AfterLook();
     }
+
+    // Once, when the band has been seen: what an app of your own brings.
+    void AfterLook() => Go(NoApp && !settings.Offered ? Scene.Offer : Scene.Open);
 
     void OnPickKey(ConsoleKey key, char ch)
     {
         if (key is ConsoleKey.LeftArrow or ConsoleKey.RightArrow) theme = Theme.All[Mod(Array.IndexOf(Theme.All, theme) + (key == ConsoleKey.RightArrow ? 1 : -1), 3)];
         else if (ch is >= '1' and <= '3') theme = Theme.All[ch - '1'];
-        else if (key == ConsoleKey.Enter) { settings.Look = theme.Name; Remember(); Go(Scene.Open); }
+        else if (key == ConsoleKey.Enter) { settings.Look = theme.Name; Remember(); AfterLook(); }
         else if (ch == ' ') PlayPause();
     }
 

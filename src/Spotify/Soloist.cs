@@ -40,6 +40,7 @@ public sealed class Soloist(Action<Action> post)
     public Action<int>? OnVolume;
     public Action<bool, string>? OnOptions;
     public Action<string, string>? OnContext;
+    public Action<Track, int, string, string>? OnResting; // What was played last, wherever that was.
     public Action<List<Queued>, Track?>? OnQueue; // What comes next, and the one before.
     public Action<bool>? OnActive;
     public Action<string>? OnError;
@@ -164,7 +165,7 @@ public sealed class Soloist(Action<Action> post)
                 {
                     SetActive(here);
                     if (volume >= 0) OnVolume?.Invoke(volume);
-                    if (!here) return;
+                    if (!here) { if (track != null && status == "paused") OnResting?.Invoke(track, position, context, contextName); return; }
                     Buffering = status == "buffering";
                     if (track != null) OnTrack?.Invoke(track, position);
                     OnContext?.Invoke(context, contextName);

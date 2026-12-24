@@ -13,6 +13,7 @@ public class Settings
     public string Look { get; set; } = "";
     public bool Crew { get; set; } = true;
     public bool PlayerReady { get; set; }
+    public bool Offered { get; set; } // The page about an app of your own was shown.
     public Track? LastTrack { get; set; }
     public string LastContext { get; set; } = "";
     public string LastContextName { get; set; } = "";

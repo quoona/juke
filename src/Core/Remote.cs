@@ -9,7 +9,7 @@ public partial class App
 
     Device? elsewhere; // Another device that has the music, null when it is this one or none.
     string? jukeId;
-    bool netDown, asking, wrongKey, firstLook, wantPlay, looking;
+    bool netDown, asking, wrongKey, firstLook, wantPlay, goOn, looking;
     bool CanAsk => spotify.SignedIn && !netDown && !wrongKey;
     double tryAt, lookAt = double.MaxValue, volumeAt = Never, sendVolumeAt = double.MaxValue, sendSeekAt = double.MaxValue;
     bool? liked;
@@ -55,7 +55,8 @@ public partial class App
         if (problem is not ApiProblem trouble) { if (problem is not (OperationCanceledException or InvalidDataException or HttpRequestException)) Say(problem.Message.Tidy()); return; }
         if (trouble.Kind == Fault.Offline)
         {
-            if (!netDown) (netDown, tryAt) = (true, now + 6000);
+            // Without an app there is nobody to ask whether it is back, and the player says for itself what it lacks.
+            if (!netDown && !NoApp) (netDown, tryAt) = (true, now + 6000);
             return;
         }
         // A no is an answer too, so the connection is fine.
@@ -80,10 +81,23 @@ public partial class App
         soloist.OnError = words => Say(words.Tidy());
         soloist.OnActive = active =>
         {
-            if (active) { elsewhere = null; return; }
+            if (active)
+            {
+                elsewhere = null;
+                if (goOn) { SetPlaying(true, true); soloist.Send("play"); }
+                goOn = false;
+                return;
+            }
             // The music left for another device, or the player is gone. Carried over from here it just goes on.
             if (carry == null) SetPlaying(false);
             LookSoon();
+        };
+        // Without an app this is the only one who knows what Space would go on with.
+        soloist.OnResting = (track, position, uri, name) =>
+        {
+            if (!NoApp || music.Playing) return;
+            (music.Track, music.Position) = (track, Math.Max(0, position));
+            SetContext(uri, name);
         };
         soloist.OnReady = () =>
         {
@@ -139,7 +153,8 @@ public partial class App
 
     void FirstLoad()
     {
-        firstLook = false;
+        firstLook = NoApp;
+        if (NoApp) return;
         MorePlaylists();
         Look();
     }
@@ -155,7 +170,7 @@ public partial class App
         // Buffering for long is mostly the connection.
         if (!soloist.Here || !music.Playing || !music.Waiting) waitingSince = Never;
         else if (waitingSince == Never) waitingSince = now;
-        else if (!netDown && !asking && now - waitingSince > 5000) { waitingSince = now; Probe(); }
+        else if (!NoApp && !netDown && !asking && now - waitingSince > 5000) { waitingSince = now; Probe(); }
 
         if (likedFor != music.Track.Uri) (likedFor, liked, likedAt) = (music.Track.Uri, null, now + 700);
         if (liked == null && now > likedAt && CanAsk && likedFor != "")
@@ -352,6 +367,8 @@ public partial class App
     void PickUp()
     {
         var (track, context, at) = (music.Track, music.ContextUri, music.Position);
+        // The player remembers the song, its list and the second by itself.
+        if (NoApp) { if (!(goOn = soloist.Send("activate"))) Say("The player is not running"); return; }
         if (track == Track.None) { if (!soloist.Send("activate") || !soloist.Send("play")) Say("Pick a song first"); return; }
         SetPlaying(true, true);
         passing.Add(track.Uri);
@@ -374,7 +391,7 @@ public partial class App
     void PlayAt(Track track, string context, string[]? uris, int position)
     {
         var target = elsewhere?.Id;
-        if (netDown && target == null && soloist.Send("play", ("uri", track.Uri))) return;
+        if ((netDown || NoApp) && target == null && soloist.Send("play", ("uri", track.Uri))) return;
         // Only an album or a playlist can be started at one of its songs.
         var whole = context.StartsWith("spotify:album:") || context.StartsWith("spotify:playlist:");
         Tell(async () =>
@@ -424,7 +441,7 @@ public partial class App
     {
         if (Lost()) return;
         var next = music.Queue[i];
-        if ((next.ByHand || next.Added) && soloist.Here)
+        if ((next.ByHand || next.Added || NoApp) && soloist.Here)
         {
             for (var k = 0; k <= i; k++) soloist.Send("skip_next");
             for (var k = 0; k < i; k++) passing.Add(music.Queue[k].Track.Uri);
@@ -506,6 +523,7 @@ public partial class App
     void ToggleLike()
     {
         if (Lost() || music.Track == Track.None) return;
+        if (NoApp) { OpenTab(2); return; }
         if (SignedOut) { Say("Sign in first"); return; }
         var (track, on) = (music.Track, liked != true);
         (liked, likedFor, heartAt, heartUp, thrower) = (on, track.Uri, now, on, Night ? Sprites.Vang : Sprites.Ga);
@@ -559,7 +577,10 @@ public partial class App
             Remember();
             Say("Signed in");
             if (scene != Scene.Login) { FirstLoad(); return; }
-            if (settings.PlayerReady) { FirstLoad(); Go(Scene.Main); } else Go(Scene.Player);
+            FirstLoad();
+            // Back to the tab that asked for it.
+            OpenTab(Math.Max(1, tab));
+            Go(Scene.Main);
         }, problem =>
         {
             (signingIn, cameBack) = (null, true);

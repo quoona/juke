@@ -134,6 +134,7 @@ class Checks(string[] args)
                 case "stage" or "sunrise" or "nightdrive": Look(part); break;
                 case "crew": Crew(); break;
                 case "restart": Restart(); break;
+                case "first": First(); break;
                 case "rough": Rough(); break;
                 case "cost": Cost(); break;
                 case "asleep": Asleep(); break;
@@ -160,9 +161,14 @@ class Checks(string[] args)
         PutSoloist();
         Directory.CreateDirectory(Path.Combine(data, "soloist"));
         File.WriteAllText(Path.Combine(data, "soloist", "key"), "saved");
-        WriteSettings(args[0] is "sunrise" or "nightdrive" ? args[0] : "pandan");
-        File.WriteAllBytes(Path.Combine(data, "signin.bin"), Terminal.Lock("refresh"));
+        if (args[0] == "first") File.WriteAllText(Path.Combine(data, "settings.json"), """{"PlayerReady":true}""");
+        else
+        {
+            WriteSettings(args[0] is "sunrise" or "nightdrive" ? args[0] : "pandan");
+            File.WriteAllBytes(Path.Combine(data, "signin.bin"), Terminal.Lock("refresh"));
+        }
         Open();
+        if (args[0] == "first") return;
         Ok(Until(() => term.Titles.Any(t => t.Contains("Nothing playing yet")), 10000), "the window opens");
         Thread.Sleep(500);
         if (args[0] != "rough") Key(LeftKey); // To up next.
@@ -172,20 +178,11 @@ class Checks(string[] args)
     {
         world.Paired = false;
         Open();
-        const string good = "0123456789abcdef0123456789abcdef", asks = "API key:";
-        See("Three small things", 5000); See("Have ready"); Shot("setup0");
+        const string asks = "API key:";
+        See("Two small things", 5000); See("Have ready"); Shot("setup0");
         if (term.App.HasExited) throw new InvalidOperationException("It does not start.");
-        // The player comes by itself while the first thing is done. This time it gets stuck on the way.
-        world.Stuck = true; Key(Enter); See("Make your own app"); See("Getting the player, 37 %");
-        Key(Enter); See("The page is open in your browser");
-        Ok(Until(() => Opened("https://developer.spotify.com/dashboard\n") && Opened("copy http://127.0.0.1:8888/callback\n")), "opens the page, with the redirect URI ready to paste");
-        Never("Web API", "Spotify's form does not ask for it any more"); Shot("setup1");
-        Type("123"); Key(Enter);
-        See("this has 3");
-        Type("bad" + good[3..]); See("Does it show an error instead?"); Key(Esc, 200); See("Check the Client ID"); See("the click on Add");
-        Type(good);
-        See("Get a key for the player", 8000); See("✓ Your app");
-        Ok(Until(() => Opened("stranger: 400\n")), "an answer without the right state does not sign in");
+        // The player comes by itself. This time it gets stuck on the way.
+        world.Stuck = true; Key(Enter); See("Get a key for the player");
         See("still on its way, 37 %"); See("nothing came for a while", 25_000); See("The player did not come"); world.Stuck = false;
         Key(Enter, 300); See("The download did not work"); See("Press Enter to try again");
         Pack(); Key(Enter); See("Press Enter to open the key page", 15000); See("✓ Player is here"); Shot("setup2");
@@ -206,18 +203,63 @@ class Checks(string[] args)
         Key("k", 300); Ok(Until(() => term.Console.Split(asks).Length > 3, 5000), "K asks for the key again");
         world.Mute = true; world.DropLines(); Type("secret"); Key(Enter); See("Starting the player", 8000); See("The player does not answer", 25_000); See("Show the player who you are"); Shot("setup3-silent");
         world.Mute = false; Key(Enter); See("Waiting for your tap", 8000);
-        world.Pair();
-        See("Got it. You can put the phone away"); See("✓ One tap"); Shot("setup3-found");
-        See("Pick a look"); See("A song goes here");
-        Key(RightKey, 300); See("One calm row"); Shot("pick");
-        Key(RightKey, 300); See("A van at night");
-        Key(LeftKey); Key(LeftKey, 300); See("Six players");
-        Key(Enter, 700);
-        Shot("opening");
-        See("UP NEXT", 9000);
-        See("Nothing playing yet"); Key(LeftKey);
-        See("PLAYLISTS 63", 4000);
-        Never("PLAYER", "when all is well");
+        world.Pair(); See("as soon as a song plays on your phone"); See("✓ One tap"); Shot("setup3-quiet"); Thread.Sleep(2600); See("Enter go on"); Never("Pick a look", "before there is music");
+        world.Start(world.Mixes[0], 0, "juke"); See("Got it. You can put the phone away"); Shot("setup3-found");
+        See("Pick a look"); See("Pandan Rain"); See("PLAYING FROM Late night port"); Shot("pick");
+        Key(Enter); See("Want to pick the next song here?"); See("Your music is on. One form at Spotify"); See("▶ Pandan Rain, Coc and the Puddles"); See("✓ The key");
+        Ok(Until(() => term.ArtShown(82, 12, 22, 11) == 1), "the offer shows the cover"); Marked(101, 24, "beside the cover of the offer"); Shot("offer");
+        Ok(world.Playing, "the music goes on under the offer");
+        Key(Esc); See("UP NEXT"); Same("after the setup"); See("Slow Boat"); Shot("first"); Never("PLAYER", "when all is well"); Never("SIGNED OUT", "before there is an app");
+        Ok(world.Calls.Count == 0, "the first song needs no Web API");
+    }
+
+    // The player is paired but there is no app at Spotify yet: the music plays, and the empty tabs say how to get the rest.
+    void First()
+    {
+        const string good = "0123456789abcdef0123456789abcdef", here = "your own app at Spotify", offer = "Want to pick the next song here?";
+        // Nothing plays yet: the look is shown with a song of its own, and the offer does not speak of music.
+        See("Pick a look", 5000); See("A song goes here"); Key(RightKey, 300); See("One calm row"); Key(RightKey, 300); See("A van at night"); Key(LeftKey); Key(LeftKey, 300); See("Six players");
+        Key(Enter); See(offer); See("Press Enter to open the form"); Never("Your music is on", "without music"); Shot("offer-quiet"); Key(Esc);
+        See("Play a song on your phone"); See("pick juke there"); Shot("first-nothing");
+        Key(" ", 400); See("Nothing playing yet");
+        world.Start(world.Mixes[0], 0, "juke"); Same("without an app"); See("PLAYING FROM Late night port"); See("♡ Like"); Never("Not liked", "when juke cannot know");
+        Ok(Until(() => term.ArtShown(3, 2, 22, 11) == 1), "with its cover");
+        Key("n"); Ok(Until(() => world.Current == world.Songs[1]), "next"); Same("after next");
+        Key("b"); Ok(Until(() => world.Current == world.Songs[0]), "back"); Same("after back"); Thread.Sleep(3200);
+        Key(Down); Key(Down); Key(Enter); Ok(Until(() => world.Current == world.Songs[3]), $"Enter plays a song further down, plays {world.Current?.Title}"); Same("from the queue"); Thread.Sleep(3200);
+        Key(" "); Ok(Until(() => !world.Playing), "pauses"); Key(" "); Ok(Until(() => world.Playing), "goes on");
+        Key("s"); Ok(Until(() => world.Shuffle), "shuffle"); Key("s"); Key("r"); Ok(Until(() => world.Repeat == "context"), "repeat"); Key("-"); Ok(Until(() => world.Volume == 50), "volume");
+        foreach (var what in new[] { "Your playlists need ", "Likes need ", "Search needs ", "Other devices need " }) { Key(RightKey, 200); See(what + here); }
+        Key("/", 200); See("Search needs " + here); See("> /search"); Type("x"); Never("Type a song", "without an app"); Shot("first-search"); Key(Esc, 200); See("> /play"); Never(here, "after Esc");
+        Key("l", 200); See("Likes need " + here); Click(68, 27); See("> /play"); Key("l", 200);
+        Key("t", 300); See(here); Shot("first-likes-sunrise"); Key("t", 300); See(here); Shot("first-likes-night"); Key("t", 300);
+        world.NetDown = true; Key("n"); Thread.Sleep(2500); Never("NO CONNECTION", "for a cover that did not come"); world.NetDown = false;
+        Ok(world.Calls.Count == 0, $"all that without the Web API: {string.Join(", ", world.Calls)}");
+        // The next start: no offer any more, and the player knows by itself where it stopped, here or on the phone.
+        world.Start(world.Mixes[1], 1, "phone", false, 70_000); term.Dispose(); world.DropLines(); world.GiveTo(null); Thread.Sleep(500); Open(); See("UP NEXT", 9000); Never(offer, "for the second time"); Never("SIGNED OUT", "without an app");
+        Same("that was played on the phone last"); See("Space goes on where you stopped"); See("Coffee first, same song, same second"); See("1:10"); Shot("first-nextday");
+        Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing && world.Current == world.Mixes[1].Songs[1] && world.Position is > 70_000 and < 75_000, 5000), $"goes on where it stopped, at {world.Position}"); See("PLAYING FROM Coffee first");
+        Ok(world.Calls.Count == 0, "still without the Web API"); var last = world.Current;
+        // Now the app.
+        Key(RightKey, 200); See("Your playlists need " + here); Key(Enter); See("Make your own app"); Key(Esc, 300); See("Your playlists need " + here); Key("/"); See("Search needs " + here); Key(Enter);
+        See("Make your own app"); Ok(world.Playing, "the music goes on meanwhile"); See("The page is open in your browser");
+        Ok(Until(() => Opened("https://developer.spotify.com/dashboard\n") && Opened("copy http://127.0.0.1:8888/callback\n")), "opens the page, with the redirect URI ready to paste");
+        Never("Web API", "Spotify's form does not ask for it any more"); Shot("setup-app");
+        Type("123"); Key(Enter); See("this has 3");
+        Type("bad" + good[3..]); See("Does it show an error instead?"); Key(Esc, 200); See("Check the Client ID"); See("the click on Add");
+        Type(good); See("Type a song or an artist", 8000); Never(here, "with an app"); Shot("first-app"); Type("rain"); See("Pandan Rain", 3000); Key(Esc, 100);
+        Ok(Until(() => Opened("stranger: 400\n")), "an answer without the right state does not sign in");
+        See("PLAYLISTS 63", 8000); Ok(world.Playing && world.Current == last, "the music never stopped"); See("♥ Liked");
+        // In a small window there is no choice of a look, the offer comes all the same, once. In the smallest there is no room for it.
+        foreach (var (w, h, asked) in new[] { (60, 12, false), (90, 26, true), (90, 26, false) })
+        {
+            term.Dispose(); world.DropLines(); if (!asked && w == 60) File.WriteAllText(Path.Combine(folder, "data", "settings.json"), """{"PlayerReady":true}""");
+            Open(w, h); See(asked ? offer : "Space p", 6000); if (!asked) { Never(offer, $"in {w} x {h}"); continue; }
+            Shot("offer-small"); Key(Esc); See("Space p");
+        }
+        // Signing out forgets what was played, too.
+        term.Dispose(); Thread.Sleep(500); using (var bye = Process.Start(new ProcessStartInfo(app, "signout") { RedirectStandardOutput = true, CreateNoWindow = true })!) bye.WaitForExit();
+        var left = File.ReadAllText(Path.Combine(folder, "data", "settings.json")); Ok(!left.Contains("spotify:") && !left.Contains("Coffee first"), "nothing of Spotify stays after signing out: " + left); Open(); See("Two small things", 5000);
     }
 
     // What the app says and what really plays have to be the same thing.

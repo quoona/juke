@@ -8,7 +8,7 @@ namespace Juke;
 // The window: what it knows, its clock and its loop. What keys do is in Keys.cs, talking to Spotify is in Remote.cs.
 public partial class App
 {
-    enum Scene { Welcome, Login, Player, Pick, Open, Main }
+    enum Scene { Welcome, Login, Player, Pick, Offer, Open, Main }
 
     record Row(string Left, string Mid, string Right, string Command, Action Go, Track? Track = null, bool Live = false);
     record Bad(string What, string Help);
@@ -71,6 +71,7 @@ public partial class App
         if (settings.LastTrack != null) (music.Track, music.ContextUri, music.ContextName, music.Position) = (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition);
         soloist.Volume = music.Volume = settings.Volume;
         shown = music.Share;
+        if (NoApp) tab = 0;
     }
 
     // ---- state in words
@@ -84,8 +85,11 @@ public partial class App
     bool Still => !music.Playing || Offline;
     bool Asleep => !music.Playing && !Offline && now - stopped > Doze;
     bool Looking => tab == 3 && query.Trim() != "" && results == null;
-    bool SignedOut => !spotify.SignedIn;
-    bool Setup => scene is Scene.Welcome or Scene.Login or Scene.Player;
+    // The player makes the music by itself. Only the lists, search, likes and other devices need the user's own app at Spotify, and that can wait.
+    bool NoApp => settings.ClientId == "";
+    bool SignedOut => !NoApp && !spotify.SignedIn;
+    bool Setup => scene is Scene.Welcome or Scene.Login or Scene.Player or Scene.Offer;
+    bool Sound => soloist.Here && music.Playing && !music.Waiting;
     int NoticeWidth => now - noticeAt < 2500 ? Screen.Width(notice) : 0;
     string DeviceWords => elsewhere?.Name ?? "this " + Store.Computer;
     string FromName => music.ContextName != "" ? music.ContextName : music.Track.Album != "" ? music.Track.Album : "Spotify";
@@ -120,7 +124,7 @@ public partial class App
     public void Run()
     {
         Listen();
-        scene = !spotify.SignedIn ? settings.ClientId == "" ? Scene.Welcome : Scene.Login : !settings.PlayerReady ? Scene.Player : settings.Look == "" ? Scene.Pick : Scene.Open;
+        scene = !settings.PlayerReady ? Scene.Welcome : SignedOut ? Scene.Login : settings.Look == "" ? Scene.Pick : Scene.Open;
         if (scene == Scene.Open && Store.Age >= 90 && DateTime.UtcNow - settings.AgeSaid > TimeSpan.FromDays(7)) age = Store.Age;
         soloist.KeepTrying = Setup;
         sample.Position = 60_000;
@@ -240,11 +244,11 @@ public partial class App
         Remember();
     }
 
-    // The phone does the last thing, so nobody has to press anything here. Long enough to read that it worked.
+    // The phone does the last thing, so nobody has to press anything here. It goes on when there is music, and after long enough to read that it worked.
     void AdvancePlayer()
     {
-        if (SetupPage == 3 && tapSince == Never) tapSince = now;
-        if (soloist.Health != Health.Ready) pairedAt = Never;
+        if (SetupPage == 2 && tapSince == Never) tapSince = now;
+        if (!Sound) pairedAt = Never;
         else if (pairedAt == Never) pairedAt = now;
         else if (now - pairedAt > 2200) PlayerDone();
     }
@@ -256,8 +260,9 @@ public partial class App
         screen.Begin(theme.Bg);
         spots.Clear();
         crewSpots.Clear();
+        if (scene == Scene.Offer && !SetupFits) Go(Scene.Main);
         if (Setup) DrawSetup();
-        else if (!Roomy) { if (scene is Scene.Open or Scene.Pick) Go(Scene.Main); DrawMini(); }
+        else if (!Roomy) { if (scene == Scene.Pick) AfterLook(); if (scene == Scene.Open) Go(Scene.Main); DrawMini(); }
         else if (scene == Scene.Open) DrawOpening();
         else if (scene == Scene.Pick) DrawPick();
         else { DrawMain(); if (solo >= 0) DrawSolo(); else if (help) DrawHelp(); }

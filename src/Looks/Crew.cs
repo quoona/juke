@@ -356,7 +356,7 @@ public partial class App
     bool Night => theme == Theme.Night;
     static string Dots(double now) => "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[(int)(now / 80) % 10].ToString();
     bool Blink => Tick(500) % 2 == 0;
-    string LikeWords => liked == true ? "♥ Liked" : "♡ Not liked";
+    string LikeWords => liked == true ? "♥ Liked" : NoApp ? "♡ Like" : "♡ Not liked";
     int LikeColor => liked == true ? theme.Alert : theme.Dim;
 
     // What looks like a button is one.
@@ -412,6 +412,50 @@ public partial class App
 
     void SeekBar(int x, int y, int w, int h, int left, int wide) => spots.Add(new Spot(x, y, w, h, cx => SeekTo((int)(Math.Clamp((cx - left) / (double)wide, 0, 0.999) * music.Track.Ms))));
 
+    // What is missing here, and the one key that gets it.
+    void Invite(int x, int y, int w, int room)
+    {
+        var (what, then) = tab switch
+        {
+            1 => ("Your playlists need", "Then all of them are here."), 2 => ("Likes need", "Then L keeps the song you hear."),
+            3 => ("Search needs", "Then type any song or artist here."), _ => ("Other devices need", "Then the music moves to any of them.")
+        };
+        var keys = Words(x, y, w, room, what + " your own app at Spotify", "One form, once. " + then) + 1;
+        if (keys < y + room)
+        {
+            Text(x, keys, " Enter ", theme.Bg, true, theme.Accent);
+            Text(x + 8, keys, "open the form", theme.Text);
+            Text(x + 25, keys, " Esc ", theme.Text, false, Mix(theme.Bg, theme.Accent, 0.34));
+            Text(x + 31, keys, "back", theme.Text);
+            OnClick(x, keys, 21, 1, MakeApp);
+            OnClick(x + 25, keys, 10, 1, () => OpenTab(0));
+        }
+        if (!Crew || w < 80 || room < 10) return;
+        // Vang waits at the empty record shelf.
+        var (left, floor) = (x + w - 17, (y + room) * 2 - 2);
+        for (var i = 0; i < 3; i++) Block(left, floor - 17 + i * 6, 16, 1, 0x7a4c2a);
+        foreach (var post in new[] { left, left + 15 }) Block(post, floor - 17, 1, 17, 0x4a3020);
+        Block(left - 15, floor, 32, 1, theme.Line);
+        Bare(Sprites.Vang, left - 8, floor);
+    }
+
+    // Nothing in the list, and without an app nobody to ask for one.
+    void Alone(int x, int y, int w, int room)
+    {
+        if (music.Track == Track.None) Words(x, y, w, room, "Play a song on your phone", "and pick juke there, with the devices icon next to the song.");
+        else Words(x, y, w, room, "Space goes on where you stopped", FromName + ", same song, same second. No phone needed.");
+    }
+
+    // In place of a list. Gives back the line below.
+    int Words(int x, int y, int w, int room, string title, string more)
+    {
+        var end = y + room;
+        if (room > 5) y++;
+        Text(x, y++, Cut(title, w), theme.Text, true);
+        foreach (var line in Wrap(more, w, 2)) if (y < end) Text(x, y++, line, theme.Dim);
+        return y;
+    }
+
     // The open tab.
     void List(int x, int y, int w, int room)
     {
@@ -424,6 +468,8 @@ public partial class App
             if (Crew && room > 5) Torch(x, y, w, room); else Text(x + 1, y, "Looking...", theme.Dim);
             return;
         }
+        if (Inviting) { Invite(x + 3, y, w - 6, room); return; }
+        if (all == 0 && tab == 0 && NoApp && !soloist.Here) { Alone(x + 3, y, w - 6, room); return; }
         if (all == 0) { Text(x + 1, y, Cut(EmptyWords, w - 2), theme.Dim); return; }
         var (first, artist) = (Math.Clamp(row - room / 2, 0, Math.Max(0, all - room)), (int)(w * 0.52));
         for (var i = first; i < Math.Min(all, first + room); i++)

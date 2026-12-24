@@ -12,7 +12,8 @@ switch (args.FirstOrDefault())
             if (only == null) return Busy();
             Store.ForgetToken();
             var settings = Store.Load();
-            (settings.ClientId, settings.PlayerReady, settings.LastTrack) = ("", false, null);
+            (settings.ClientId, settings.PlayerReady, settings.Offered) = ("", false, false);
+            (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition) = (null, "", "", 0);
             Store.Save(settings);
             if (Directory.Exists(Soloist.Folder)) Directory.Delete(Soloist.Folder, true);
         }

@@ -13,7 +13,7 @@ fi
 dotnet publish ../src/Juke.csproj -c Release $alone -v q --nologo 2>&1 | grep -E "error|warn" | sort -u
 dotnet build e2e/jukecheck.csproj -c Release -v q --nologo 2>&1 | grep -E "error|warn" | sort -u
 out=$(mktemp -d)
-for part in ${PARTS:-setup playing finding elsewhere troubles stage sunrise nightdrive restart rough crew}; do
+for part in ${PARTS:-setup playing finding elsewhere troubles stage sunrise nightdrive restart rough crew first}; do
   { timeout 100 "$check" $part ${1:+--pictures "$1"} > "$out/$part" 2>&1 || touch "$out/$part.bad"; } &
 done
 wait

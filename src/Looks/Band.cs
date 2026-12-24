@@ -161,7 +161,7 @@ public partial class App
             OnClick(3, hint++, 24, 1, press);
         }
         var chosen = row < RowCount ? RowAt(row) : null;
-        Text(3, H - 3, chosen != null && !chosen.Command.StartsWith("/play") ? "  Open ↵    " : "  Play ↵    ", theme.Bg, false, theme.Text);
+        Text(3, H - 3, Inviting || chosen != null && !chosen.Command.StartsWith("/play") ? "  Open ↵    " : "  Play ↵    ", theme.Bg, false, theme.Text);
         OnClick(3, H - 3, 12, 1, () => Press(ConsoleKey.Enter));
 
         var bad = Trouble();
@@ -205,7 +205,7 @@ public partial class App
         Text(x + name2.Length + 1, H - 2, ">", theme.Dim);
         var at = x + name2.Length + 3;
         if (typing) { Text(at, H - 2, "/search ", theme.Dim); TypedQuery(at + 8, H - 2, w - 40, theme.Accent); }
-        else Text(at, H - 2, Cut(chosen?.Command ?? (music.Playing ? "/pause" : "/play"), w - 40), theme.Dim);
+        else Text(at, H - 2, Cut(Inviting ? "/" + Tabs[tab].ToLowerInvariant() : chosen?.Command ?? (music.Playing ? "/pause" : "/play"), w - 40), theme.Dim);
         if (NoticeWidth > 0) Right(x + w, H - 2, Cut(notice, w - 30), theme.Accent);
     }
 
