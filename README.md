@@ -75,7 +75,7 @@ Then pick a look. Shown on Windows, a Mac differs a little. The client ID and th
 | <a href="docs/look-stage.png"><img src="docs/look-stage.png" alt="Band on stage" width="240"></a> | <a href="docs/look-sunrise.png"><img src="docs/look-sunrise.png" alt="Sunrise" width="240"></a> | <a href="docs/look-nightdrive.png"><img src="docs/look-nightdrive.png" alt="Night drive" width="240"></a> |
 | Six players, stage lights, warm and dark | One calm row, the sun follows the song | A van at night, every album is another place |
 
-The crew has something to do when things happen: a new song, a like, shuffle, a search, no connection. Pause for five minutes and they fall asleep. `M` sends them home.
+The crew has something to do when things happen: a new song, a like, shuffle, a search, no connection. Pause for five minutes and they fall asleep. Where they stand is new each time you open juke. `M` sends them home.
 
 ## What it does
 
@@ -106,7 +106,7 @@ The crew has something to do when things happen: a new song, a like, shuffle, a 
 | `?` | all keys |
 | `Q` | pause and quit |
 
-The mouse works too. The play and next keys of the keyboard work on Windows only.
+The mouse works too: click a tab, a song, the volume, or one of the crew. A double-click on one of them opens a solo. The play and next keys of the keyboard work on Windows only.
 
 | Command | What it does |
 |---|---|
