@@ -20,10 +20,10 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: PARTS="setup playing finding" sh tests/run.sh
-      - run: PARTS="elsewhere troubles restart crew settings" sh tests/run.sh
+      - run: PARTS="setup playing finding choices coffee" sh tests/run.sh
+      - run: PARTS="elsewhere troubles restart crew settings rounds" sh tests/run.sh
         if: always()
-      - run: PARTS="stage sunrise nightdrive rough hours choices first" sh tests/run.sh
+      - run: PARTS="stage sunrise nightdrive rough hours first" sh tests/run.sh
         if: always()
       # Gets the real Soloist from Spotify and starts it, as far as it goes without a key.
       - run: PARTS=soloist sh tests/run.sh
@@ -49,10 +49,10 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: PARTS="setup playing finding" sh tests/run.sh
-      - run: PARTS="elsewhere troubles restart crew settings" sh tests/run.sh
+      - run: PARTS="setup playing finding choices coffee" sh tests/run.sh
+      - run: PARTS="elsewhere troubles restart crew settings rounds" sh tests/run.sh
         if: always()
-      - run: PARTS="stage sunrise nightdrive rough hours choices first" sh tests/run.sh
+      - run: PARTS="stage sunrise nightdrive rough hours first" sh tests/run.sh
         if: always()
       # Gets the real Soloist from Spotify and starts it, as far as it goes without a key.
       - run: PARTS=soloist sh tests/run.sh

@@ -125,6 +125,7 @@ class Checks(string[] args)
             if (part == "mine") { Mine(); return failed; }
             // A line-up of its own, and nobody waits five minutes until they sleep.
             if (part == "crew" && Environment.GetEnvironmentVariable("JUKE_SEATS") == null) Environment.SetEnvironmentVariable("JUKE_SEATS", "3");
+            if (part is "coffee" or "rounds") Environment.SetEnvironmentVariable("JUKE_MINUTE", part == "coffee" ? "600" : "400");
             if (part == "hours") Environment.SetEnvironmentVariable("JUKE_HOUR", "2");
             if (part == "setup") Setup(); else Ready();
             switch (part)
@@ -138,6 +139,8 @@ class Checks(string[] args)
                 case "hours": Hours(); break;
                 case "settings": Menu(); break;
                 case "choices": Choices(); break;
+                case "coffee": Coffee(); break;
+                case "rounds": Rounds(); break;
                 case "restart": Restart(); break;
                 case "first": First(); break;
                 case "rough": Rough(); break;
@@ -493,8 +496,8 @@ class Checks(string[] args)
             for (var look = 0; look < 3; look++)
             {
                 Key(Esc, 200); See("↑ ↓"); var seen = new HashSet<string>();
-                for (var i = 0; i < 9; i++) { Key(Down, 40); foreach (var name in new[] { "Look", "Crew", "Favourite", "Motion", "On start", "Loudness", "Sign out" }) if (term.Has(name)) seen.Add(name); }
-                Ok(seen.Count == 7, $"all choices can be reached at {w} x {h}: {string.Join(", ", seen)}"); Shot($"settings-{w}-{look}"); Key(Esc, 100); Never("↑ ↓", "after Esc"); Key("t", 700);
+                for (var i = 0; i < 10; i++) { Key(Down, 40); foreach (var name in new[] { "Look", "Crew", "Favourite", "Motion", "On start", "Loudness", "Coffee break", "Sign out" }) if (term.Has(name)) seen.Add(name); }
+                Ok(seen.Count == 8, $"all choices can be reached at {w} x {h}: {string.Join(", ", seen)}"); Shot($"settings-{w}-{look}"); Key(Esc, 100); Never("↑ ↓", "after Esc"); Key("t", 700);
             }
         }
         Same("after all that");
@@ -524,6 +527,41 @@ class Checks(string[] args)
         Key(Esc, 200); Key(Up, 100); if (!term.Has("Forgets your")) for (var i = 0; i < 9 && !term.Has("Forgets your"); i++) Key(Down, 60); Key(Enter, 100); See("Sure? Enter"); Key(Enter);
         See("Two small things", 8000); Ok(!Directory.Exists(Path.Combine(folder, "data", "soloist")) || !File.Exists(Path.Combine(folder, "data", "soloist", "key")), "the key is gone"); Ok(!File.Exists(Path.Combine(folder, "data", "signin.bin")), "the sign-in too");
         Ok(!Saved().Contains("spotify:") && !Saved().Contains("0123456789abcdef"), "and nothing of Spotify stays"); Ok(!term.App.HasExited, "juke starts over by itself");
+    }
+
+    // The coffee break. A minute is 600 ms here: 25 of them are 15 seconds, the break is 3.
+    void Coffee()
+    {
+        var length = world.Songs[0].Ms;
+        world.Start(world.Mixes[0], 0, "juke", true, length - 17_500); Thread.Sleep(700); Never("coffee", "without the setting");
+        CoffeeRow(); See("/set coffee break off"); See("the pomodoro way"); Shot("coffee-off"); var clock = Stopwatch.StartNew(); Key(RightKey, 100); See("/set coffee break 25 + 5 min"); See("coffee in 25 min"); See("has coffee for 5"); Shot("coffee-on"); Kept("\"Coffee\": 25", "the break"); Key(Esc, 100);
+        // A pause by hand stops the clock, and says nothing.
+        Thread.Sleep(3000); Key(" ", 300); Ok(!world.Playing, "paused by hand"); Never("coffee in", "in a pause by hand"); Thread.Sleep(3000); Key(" ", 300); See("coffee in 1", 1500); Ok(term.Has("coffee in 18 min") || term.Has("coffee in 19 min") || term.Has("coffee in 17 min") || term.Has("coffee in 16 min"), "the clock stood still");
+        foreach (var name in new[] { "sunrise", "night" }) { Key("t", 900); See("coffee in"); Shot("coffee-" + name); } Key("t", 300);
+        // The round is over in the middle of a song. That one is played to its end, and nothing is heard of the next.
+        world.Start(world.Mixes[0], 0, "juke", true, length - 14_000);
+        See("coffee after this song", 13_000); Ok(world.Playing, "still playing"); Shot("coffee-due");
+        Ok(Until(() => !world.Playing, 12_000), "then it stops"); Ok(world.Current == world.Songs[0] && length - world.Position is >= 0 and < 700, $"at the end of the song: {length - world.Position} ms left"); See("back in 5 min"); See("coffee break"); Shot("coffee-break");
+        clock.Restart(); Ok(Until(() => world.Playing, 5000) && clock.ElapsedMilliseconds is > 1800 and < 4200, $"goes on by itself after {clock.ElapsedMilliseconds} ms"); See("coffee in 2"); Ok(Until(() => world.Current == world.Songs[1], 3000), "with the next song"); Never("back in", "after the break");
+        CoffeeRow(); Key(LeftKey, 100); See("/set coffee break off"); Kept("\"Coffee\": 0", "off"); Never("coffee in", "without the setting");
+    }
+
+    void CoffeeRow() { Key(Esc, 100); for (var i = 0; i < 10 && !term.Has("/set coffee break"); i++) Key(Down, 80); }
+
+    // How a break ends, and what else can come in between. Even shorter: 10 seconds of music, 2 of coffee.
+    void Rounds()
+    {
+        var length = world.Songs[0].Ms;
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); CoffeeRow(); Key(RightKey, 100); Key(Esc, 100);
+        // The other way round: the next song came sooner than juke thought. It waits, from its first second.
+        void Due(int left) { Ok(Until(() => term.Has("coffee after this song"), 12_000), "the round is over"); world.Start(world.Mixes[0], 0, "juke", true, length - left); Thread.Sleep(600); }
+        Due(2300); world.SetPosition(length); Ok(Until(() => world.Current == world.Songs[1], 1500), "the next song"); Ok(Until(() => !world.Playing, 1500), "stops at once"); Ok(Until(() => world.Position == 0, 1000), $"at its start: {world.Position}"); See("back in");
+        // Play in the break: a new round. Next as well, and so does the phone.
+        Key(" ", 200); Ok(world.Playing, "plays on"); See("coffee in 25 min"); Never("back in", "after Space"); Thread.Sleep(3500); Ok(world.Playing, "and nothing stops it");
+        // In the small window the last line says it.
+        Due(2000); term.Resize(52, 9); See("Space play   back in"); Shot("coffee-small"); Never("N next", "in the break"); term.Resize(124, 36); Ok(Until(() => world.Playing, 5000), "on again");
+        // The phone took the music in the break: it is left alone.
+        Due(1500); See("back in"); world.GiveTo("phone"); world.Playing = true; Thread.Sleep(4500); Ok(world.Active == "phone" && world.Playing, "the phone keeps its music"); Never("coffee in", "on another device"); Never("back in", "on another device");
     }
 
     // The crew lives by the clock: they yawn at night and stretch in the morning.

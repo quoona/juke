@@ -165,9 +165,10 @@ public partial class App
         OnClick(3, H - 3, 12, 1, () => Press(ConsoleKey.Enter));
 
         var bad = Trouble();
-        var state = bad?.What ?? (music.Playing ? "PLAYING FROM" : "PAUSED IN");
+        var (state, coffee) = (bad?.What ?? (music.Playing ? "PLAYING FROM" : "PAUSED IN"), bad == null ? CoffeeWords : "");
         Text(x, 1, state, bad != null ? theme.Alert : theme.Dim);
-        Text(x + state.Length + 1, 1, Cut(bad?.Help ?? FromName, w - state.Length - 11), theme.Text);
+        Text(x + state.Length + 1, 1, Cut(bad?.Help ?? FromName, w - state.Length - 11 - (coffee == "" ? 0 : coffee.Length + 2)), theme.Text);
+        Right(x + w - 9, 1, coffee, Resting ? theme.Text : theme.Dim);
         Mark(x + w, 1, 1, theme.Bg);
         var bar = 3;
         if (Crew)

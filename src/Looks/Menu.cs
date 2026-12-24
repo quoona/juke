@@ -32,6 +32,8 @@ public partial class App
             // The player keeps the level it was given last, so there is no way back to not having chosen one.
             level < 0 ? new("MUSIC", "Loudness", ["Auto", .. Levels.Select(Capital)], 0, i => SetLoudness(Levels[i - 1]), "Left to the player. A level that you choose here stays until you choose another.")
                 : new("MUSIC", "Loudness", [.. Levels.Select(Capital)], level, i => SetLoudness(Levels[i]), level switch { 0 => even + ", on the quiet side.", 1 => even + ".", 2 => even + ", on the loud side.", _ => "Every song as loud as it was made. Some will jump out at you." }, false, true),
+            new("MUSIC", "Coffee break", ["Off", "25 + 5 min", "50 + 10 min"], settings.Coffee / 25, i => { settings.Coffee = i * 25; NewRound(); }, settings.Coffee == 0 ? "Music until you pause it. Turn this on to work in rounds, the pomodoro way."
+                : $"Pomodoro. The band plays {settings.Coffee} minutes, ends its song, then has coffee for {settings.Coffee / 5}. Take a break too. After that it plays on by itself."),
             new("JUKE", SignOut, [sure ? "Sure? Enter" : "Enter"], 0, _ => { }, "Forgets your Spotify account on this computer.")
         ];
         // macOS gives the media keys only to apps with a window.

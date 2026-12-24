@@ -253,6 +253,7 @@ public partial class App
             SeekBar(2, 2, W - 4, 1, 2, W - 4);
         }
         Times(2, bar, W - 4);
+        Right(W - 9, bar, CoffeeWords, Resting ? theme.Text : theme.Dim);
         if (drop >= 18) return;
         if (Crew && drop > 0) Block(0, (18 + drop) * 2, W, H * 2, theme.Bg);
         screen.OffsetY = drop;

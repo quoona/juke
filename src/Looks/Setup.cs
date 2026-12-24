@@ -28,7 +28,7 @@ public partial class App
     {
         if (Trouble() is { } bad) { Text(x, y, Cut($"{bad.What}, {bad.Help}", w), theme.Alert); return; }
         if (NoticeWidth > 0) { Text(x, y, Cut(notice, w), theme.Accent); return; }
-        var keys = $"{(music.Playing ? "Space pause" : "Space play")}   N next";
+        var keys = $"{(music.Playing ? "Space pause" : "Space play")}   {(Resting ? CoffeeWords : "N next")}";
         if (Night) { Text(x, y, Clock(music.Position), theme.Text); Center(y, keys, theme.Dim); Right(x + w, y, Clock(music.Track.Ms), theme.Dim); }
         else { Text(x, y, keys, theme.Dim); Right(x + w, y, liked == true ? "♥" : "♡", LikeColor); }
     }

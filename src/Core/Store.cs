@@ -25,6 +25,7 @@ public class Settings
     public bool MediaKeys { get; set; } = true;
     public bool PlayAtStart { get; set; }
     public string Loudness { get; set; } = ""; // Empty: never chosen here.
+    public int Coffee { get; set; } // Minutes of music before a break, 0 for none.
 }
 
 public static class Store

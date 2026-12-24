@@ -113,10 +113,13 @@ public partial class App
         if (!same && Passing && passing.Contains(track.Uri)) return;
         if (same) { passing.Clear(); (music.Track, music.Position) = (track.CoverUrl == "" ? track with { CoverUrl = music.Track.CoverUrl } : track, Math.Max(0, position)); Remember(); return; }
         passing.Clear();
+        // The last song was over a little sooner than juke thought: this one waits until after the break.
+        var over = CoffeeDue && Sound && music.Track.Ms - music.Position < 2000;
         // The first song after the start was there already, it does not get the act.
         if (scene == Scene.Main && music.Track != Track.None && firstLook) StartAct(track, goingBack && now - backAt < 3000); else music.Track = track;
         goingBack = false;
         music.Position = Math.Max(0, position);
+        if (over) { TakeBreak(); SeekTo(0); }
         Remember();
     }
 
@@ -163,6 +166,7 @@ public partial class App
     {
         PlayFirst();
         if (now > loudAt) NewPlayer();
+        KeepRounds();
         if (netDown && !asking && now > tryAt) Probe();
         // Another device has no line to here, so juke asks. Rarely: Spotify counts every question.
         if (!soloist.Here && CanAsk && now > lookAt) Look();

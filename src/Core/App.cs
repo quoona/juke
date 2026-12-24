@@ -86,7 +86,7 @@ public partial class App
     // No connection only stops the show when it stops the sound.
     bool Offline => scene == Scene.Main && (PlayerDown || netDown && (!soloist.Here || waitingSince != Never && now - waitingSince > 1500));
     bool Still => !music.Playing || Offline;
-    bool Asleep => !music.Playing && !Offline && now - stopped > Doze;
+    bool Asleep => !music.Playing && !Offline && !Resting && now - stopped > Doze;
     bool Looking => tab == 3 && query.Trim() != "" && results == null;
     // The player makes the music by itself. Only the lists, search, likes and other devices need the user's own app at Spotify, and that can wait.
     bool NoApp => settings.ClientId == "";
