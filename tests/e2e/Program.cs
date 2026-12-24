@@ -24,8 +24,10 @@ if (args.Contains("--ws"))
 if (args is ["open" or "copy", var page])
 {
     if (args[0] == "copy") page = "copy " + page;
+    // Someone else knocks first, without knowing the state.
+    if (page.Contains("/authorize?")) File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt"), $"stranger: {(int)new HttpClient().GetAsync("http://127.0.0.1:8888/callback?code=abc&state=guess").Result.StatusCode}\n");
     if (page.StartsWith("http://127.0.0.1")) new HttpClient().GetStringAsync(page).Wait();
-    File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "opened.txt"), page + "\n");
+    File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt"), page + "\n");
     return 0;
 }
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -36,7 +38,7 @@ class Checks(string[] args)
     readonly World world = new();
     readonly string folder = Path.Combine(Path.GetTempPath(), "jukecheck-" + Environment.ProcessId);
     readonly string pictures = args.SkipWhile(a => a != "--pictures").Skip(1).FirstOrDefault() ?? "";
-    readonly string app = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "app", Windows ? "juke.exe" : "juke"));
+    readonly string app = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "app", Windows ? "juke.exe" : "juke"));
     static readonly bool Windows = OperatingSystem.IsWindows();
     static readonly string Player = Windows ? "soloist.exe" : "soloist";
     Terminal term = null!;
@@ -79,7 +81,7 @@ class Checks(string[] args)
     }
 
     // What the pretend browser and the clipboard were given.
-    static bool Opened(string words) { try { return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "opened.txt")).Contains(words); } catch (IOException) { return false; } }
+    static bool Opened(string words) { try { return File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt")).Contains(words); } catch (IOException) { return false; } }
 
     // The pretend Soloist as Spotify packs the real one, and gone from its folder.
     void Pack()
@@ -157,6 +159,7 @@ class Checks(string[] args)
         Key("\x7f\x7f\x7f");
         Type("0123456789abcdef0123456789abcdef"); See("Press Enter to sign in"); Shot("setup1"); Key(Enter);
         See("2 of 5", 8000); See("Press Enter to get it", 5000); Shot("setup2");
+        Ok(Opened("stranger: 400\n"), "an answer without the right state does not sign in");
         world.Slow = 1200; Key(Enter, 300); See("Getting it from Spotify"); world.Slow = 60;
         See("The download did not work", 5000); See("2 of 5");
         Pack(); Key(Enter); See("3 of 5", 15000); Shot("setup3");

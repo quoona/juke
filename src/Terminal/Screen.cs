@@ -173,7 +173,7 @@ public class Screen
     public static int Width(Rune rune)
     {
         var v = rune.Value;
-        if (v < 0x300) return v is < 32 or 0xad ? 0 : 1;
+        if (v < 0x300) return v is < 32 or >= 0x7f and < 0xa0 or 0xad ? 0 : 1;
         if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format or UnicodeCategory.Control) return 0;
         return v is >= 0x1100 and <= 0x115f or >= 0x2e80 and <= 0x303e or >= 0x3041 and <= 0x4dbf or >= 0x4e00 and <= 0xa4cf or >= 0xac00 and <= 0xd7a3
             or >= 0xf900 and <= 0xfaff or >= 0xfe30 and <= 0xfe6f or >= 0xff00 and <= 0xff60 or >= 0xffe0 and <= 0xffe6 or >= 0x1f300 and <= 0x1f64f

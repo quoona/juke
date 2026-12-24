@@ -1,7 +1,7 @@
-app/
 bin/
 obj/
-data/
-soloist/
+/app/
+/data/
+/soloist/
 *.key
 .DS_Store

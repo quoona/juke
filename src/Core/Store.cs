@@ -24,7 +24,7 @@ public static class Store
     // On a Mac the program can lie anywhere, what it keeps has a fixed place.
     public static readonly string Home = Mac.On ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "juke") : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
     public static readonly string Folder = Environment.GetEnvironmentVariable("JUKE_DATA") ?? Path.Combine(Home, "data");
-    // Set by the checks in the check folder: a pretend Spotify on this computer, and a program that gets the pages instead of the browser.
+    // Set by the checks in tests/e2e: a pretend Spotify on this computer, and a program that gets the pages instead of the browser.
     public static readonly bool Pretend = Environment.GetEnvironmentVariable("JUKE_API") != null;
     static readonly string? Opener = Environment.GetEnvironmentVariable("JUKE_OPEN");
 

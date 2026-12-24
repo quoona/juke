@@ -2,7 +2,7 @@
 import os, pty, re, select, sys, termios, time
 
 pid, screen = pty.fork()
-if pid == 0: os.execvp('sh', ['sh', '-c', 'cat get/mac.sh | sh; stty -a; echo the end'])
+if pid == 0: os.execvp('sh', ['sh', '-c', 'cat install/mac.sh | sh; stty -a; echo the end'])
 termios.tcsetwinsize(screen, (36, 124))
 seen = b''
 

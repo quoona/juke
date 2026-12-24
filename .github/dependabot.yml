@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  # The unit tests only, juke itself uses no packages.
+  - package-ecosystem: nuget
+    directory: /tests/unit
+    schedule:
+      interval: monthly
+    groups:
+      tests:
+        patterns: ['*']

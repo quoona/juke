@@ -135,13 +135,25 @@ Something wrong? [Open an issue](https://github.com/quoona/juke/issues/new) with
 
 ## What it knows about you
 
-juke talks to Spotify and to nobody else. Your sign-in stays on your computer: locked to your Windows account, or on a Mac in a file that only you can read. You paste the Soloist key into Soloist itself, in the same window: juke does not see it.
+juke talks to Spotify and to nobody else. Your sign-in stays on your computer: locked to your Windows account, or on a Mac in a file that only you can read. You paste the Soloist key into Soloist itself, in the same window: juke does not see it. More about this, and how to report a security problem: [SECURITY.md](SECURITY.md).
 
 ## Changing it
 
 [Fork it](https://github.com/quoona/juke/fork) and make it yours, or open a pull request here. Changes come in as pull requests, and the owner merges them.
 
-You need .NET 10 and nothing else, juke uses no packages. `sh check/run.sh` builds juke and checks it against a pretend Spotify, on Windows (in Git Bash) and on macOS. The same checks run for each pull request. The songs in the pictures come from there too: they do not exist, sadly.
+You need .NET 10 and nothing else, juke uses no packages.
+
+| Folder | What is in it |
+|---|---|
+| `src/Core` | the main loop, keys, what is playing, settings |
+| `src/Looks` | the three looks, the crew, the setup |
+| `src/Spotify` | the Web API with the sign-in, and Soloist |
+| `src/Terminal` | drawing, covers, keys and mouse, what is special on a Mac |
+| `tests/unit` | small parts on their own: `dotnet test tests/unit` |
+| `tests/e2e` | the whole juke in a terminal, against a pretend Spotify: `sh tests/run.sh` |
+| `install` | the scripts behind the install lines |
+
+Both tests run on Windows (use Git Bash for the second) and on macOS, and again for each pull request. The songs in the pictures come from the pretend Spotify: they do not exist, sadly.
 
 ## License
 

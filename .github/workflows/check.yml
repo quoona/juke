@@ -2,7 +2,7 @@ name: check
 on:
   push:
     branches: [main]
-    paths-ignore: ['*.md', 'LICENSE', 'docs/**', 'get/**', '.github/workflows/install.yml']
+    paths-ignore: ['*.md', 'LICENSE', 'docs/**', 'install/**', '.github/workflows/install.yml']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -14,23 +14,28 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: PARTS="setup playing finding" sh check/run.sh
-      - run: PARTS="elsewhere troubles restart" sh check/run.sh
+      - run: PARTS="setup playing finding" sh tests/run.sh
+      - run: PARTS="elsewhere troubles restart" sh tests/run.sh
         if: always()
-      - run: PARTS="stage sunrise nightdrive rough" sh check/run.sh
+      - run: PARTS="stage sunrise nightdrive rough" sh tests/run.sh
         if: always()
       # Gets the real Soloist from Spotify and starts it, as far as it goes without a key.
-      - run: PARTS=soloist sh check/run.sh
+      - run: PARTS=soloist sh tests/run.sh
         if: always()
       - run: tar -czf juke-mac.tar.gz -C app juke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: juke-mac
           path: juke-mac.tar.gz
+      # Last, when the files for a release are already packed: only these tests use packages from others.
+      - run: dotnet test tests/unit
+        if: always()
   windows:
     runs-on: windows-2025
     timeout-minutes: 15
@@ -38,20 +43,25 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - run: PARTS="setup playing finding" sh check/run.sh
-      - run: PARTS="elsewhere troubles restart" sh check/run.sh
+      - run: PARTS="setup playing finding" sh tests/run.sh
+      - run: PARTS="elsewhere troubles restart" sh tests/run.sh
         if: always()
-      - run: PARTS="stage sunrise nightdrive rough" sh check/run.sh
+      - run: PARTS="stage sunrise nightdrive rough" sh tests/run.sh
         if: always()
       # Gets the real Soloist from Spotify and starts it, as far as it goes without a key.
-      - run: PARTS=soloist sh check/run.sh
+      - run: PARTS=soloist sh tests/run.sh
         if: always()
       - run: mkdir -p pack/juke/app && cp app/juke.exe pack/juke/app/ && cp README.md LICENSE pack/juke/ && cd pack && 7z a ../juke-windows.zip juke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: juke-windows
           path: juke-windows.zip
+      # Last, when the files for a release are already packed: only these tests use packages from others.
+      - run: dotnet test tests/unit
+        if: always()

@@ -23,7 +23,7 @@ public class Spotify
     static readonly string Api = Local("JUKE_API") ?? "https://api.spotify.com/v1/";
     static readonly string Accounts = Local("JUKE_ACCOUNTS") ?? "https://accounts.spotify.com/";
 
-    readonly HttpClient http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(15) };
+    readonly HttpClient http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 16 << 20 };
     readonly SemaphoreSlim renewing = new(1, 1);
     readonly Dictionary<string, DateTime> blocked = [];
     string? refresh = Store.LoadToken(), access;
@@ -107,7 +107,7 @@ public class Spotify
     // Album art. No sign-in goes with it, the address comes from Spotify's answers.
     public async Task<byte[]> Download(string url)
     {
-        if (new Uri(url) is not { Scheme: "https" } and not { IsLoopback: true }) throw new InvalidDataException("Not a web address.");
+        if (new Uri(url) is not ({ Scheme: "https" } or { Scheme: "http", IsLoopback: true })) throw new InvalidDataException("Not a web address.");
         return await http.GetByteArrayAsync(url);
     }
 
