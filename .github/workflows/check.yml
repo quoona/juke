@@ -2,7 +2,7 @@ name: check
 on:
   push:
     branches: [main]
-    paths-ignore: ['*.md', 'LICENSE', 'get/**', '.github/workflows/install.yml']
+    paths-ignore: ['*.md', 'LICENSE', 'docs/**', 'get/**', '.github/workflows/install.yml']
   pull_request:
   workflow_dispatch:
 permissions:

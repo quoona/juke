@@ -1,18 +1,32 @@
-# juke
+<p align="center">
+  <img src="docs/banner.png" alt="juke, with its crew of six on stage" width="830">
+</p>
 
-A small pixel player for Spotify in the terminal, for Windows and macOS. Free and open source. Not made or endorsed by Spotify.
+<p align="center">
+  <b>A small pixel player for Spotify, in your terminal.</b><br>
+  Six animals run the show. You pick the songs.
+</p>
 
-juke is only the remote. The sound comes from Soloist, Spotify's own player without a window, which you get from Spotify yourself.
+<p align="center">
+  <a href="https://github.com/quoona/juke/actions/workflows/check.yml"><img src="https://github.com/quoona/juke/actions/workflows/check.yml/badge.svg?branch=main" alt="check"></a>
+  <a href="https://github.com/quoona/juke/releases/latest"><img src="https://img.shields.io/github/v/release/quoona/juke?label=release&color=e8953f" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS-6fae6a" alt="Runs on Windows and macOS">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/quoona/juke?color=7f9fc0" alt="MIT license"></a>
+</p>
 
-## What you need
+<p align="center">
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#three-looks">Three looks</a> &nbsp;·&nbsp;
+  <a href="#keys">Keys</a> &nbsp;·&nbsp;
+  <a href="#update-and-remove">Update and remove</a> &nbsp;·&nbsp;
+  <a href="#changing-it">Changing it</a>
+</p>
 
-- Spotify Premium, and the Spotify app on your phone for the first start
-- **Windows:** Windows 11, or Windows 10 with Windows Terminal from the Microsoft Store. 64-bit Intel or AMD. Album art needs Windows Terminal 1.22 or newer.
-- **Mac:** Apple Silicon (M1 or newer) and macOS 13 or newer. Album art shows in iTerm2, Ghostty, Kitty and WezTerm, not in the Terminal of macOS.
+juke is the remote. The sound comes from Soloist, Spotify's own player without a window, which juke gets from Spotify for you. Free and open source. Not made or endorsed by Spotify.
 
 ## Install
 
-Paste one line.
+Paste one line. It is the same line for updating later. You need [Spotify Premium](#what-you-need).
 
 **Windows**, in PowerShell:
 
@@ -26,7 +40,15 @@ irm https://quoona.github.io/juke-install/win.ps1 | iex
 curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
 ```
 
-juke is downloaded, opens by itself and leads you through the rest, one page at a time:
+<p align="center">
+  <img src="docs/demo.gif" alt="juke playing No Merge on Friday: the next song, a like, back again, then the other two looks" width="830">
+</p>
+
+juke opens by itself and leads you through the rest, one page at a time. That is needed only once:
+
+<p align="center">
+  <img src="docs/setup.png" alt="Four pages of the setup: a client ID, the player, its key, and your phone" width="830">
+</p>
 
 1. Make juke known to Spotify, with a client ID of your own
 2. Get Soloist, the player, straight from Spotify
@@ -34,43 +56,93 @@ juke is downloaded, opens by itself and leads you through the rest, one page at 
 4. Pick `juke` once in Spotify on your phone, on the same Wi-Fi
 5. Pick a look
 
-The client ID and the key are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
+Shown on Windows, a Mac differs a little. The client ID and the key are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
 
-## Use
+### What you need
 
-| Key | |
+| | What |
 |---|---|
-| Space, N, B | play or pause, next, back |
-| Left, Right, Up, Down, Enter | tabs, list, play |
-| / | search |
-| L, S, R | like, shuffle, repeat |
-| + and - | volume |
-| T, M | change the look, hide the crew |
-| ? | all keys |
-| Q | close |
+| **Spotify** | Premium, and the Spotify app on your phone for the first start |
+| **Windows** | Windows 11, or Windows 10 with Windows Terminal. 64-bit Intel or AMD. Album art needs Windows Terminal 1.22 or newer. |
+| **Mac** | Apple Silicon (M1 or newer) and macOS 13 or newer. Album art shows in iTerm2, Ghostty, Kitty and WezTerm, not in the Terminal of macOS. |
 
-The play and next keys of the keyboard work on Windows only.
+## Three looks
 
-`juke mini` is small, for a corner of the screen. `juke here` stays in the terminal you are in. `juke signout` forgets your account on this computer.
+`T` goes from one to the next while the music plays.
+
+| Band on stage | Sunrise | Night drive |
+|:---:|:---:|:---:|
+| <a href="docs/look-stage.png"><img src="docs/look-stage.png" alt="Band on stage" width="240"></a> | <a href="docs/look-sunrise.png"><img src="docs/look-sunrise.png" alt="Sunrise" width="240"></a> | <a href="docs/look-nightdrive.png"><img src="docs/look-nightdrive.png" alt="Night drive" width="240"></a> |
+| Six players, stage lights, warm and dark | One calm row, the sun follows the song | A van at night, every album is another place |
+
+The crew has something to do when things happen: a new song, a like, shuffle, a search, no connection. Pause for five minutes and they fall asleep. `M` sends them home.
+
+## What it does
+
+- **Plays** your playlists, liked songs, albums and what you search for, with shuffle, repeat and a queue
+- **Moves** the music between your computer, phone and speakers
+- **Shows** the real album art, untouched, in terminals that can draw pictures
+- **Keeps working** when the Web API does not answer: play, pause, next and volume go straight to the player
+- **Stays small**: juke and Soloist took about 160 MB together while playing, the Spotify app about 1 GB on the same Windows laptop. A Windows Terminal window opened only for juke adds about 170 MB.
+
+<p align="center">
+  <img src="docs/mini.png" alt="The small window" width="400"><br>
+  <sub><code>juke mini</code>, for a corner of the screen</sub>
+</p>
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| `Space` `N` `B` | play or pause, next, back |
+| `←` `→` `↑` `↓` `Enter` | tabs, list, play |
+| `,` `.` | 15 seconds back, forward |
+| `/` | search |
+| `L` `S` `R` | like, shuffle, repeat |
+| `A` | add to the queue |
+| `+` `-` | volume |
+| `T` `M` | change the look, hide the crew |
+| `O` | open the song in Spotify |
+| `?` | all keys |
+| `Q` | pause and quit |
+
+The mouse works too. The play and next keys of the keyboard work on Windows only.
+
+| Command | What it does |
+|---|---|
+| `juke` | opens the player |
+| `juke here` | stays in the terminal you are in |
+| `juke mini` | the small one |
+| `juke signout` | forgets your account on this computer |
 
 ## Update and remove
 
 - **Update juke:** close it and paste the install line again. You stay signed in.
 - **Update Soloist:** each version works for 90 days. juke says when it is time, and Enter gets the new one.
-- **Remove juke**, with its sign-in, settings and Soloist: `irm https://quoona.github.io/juke-install/remove-win.ps1 | iex` on Windows, `curl -fsSL https://quoona.github.io/juke-install/remove-mac.sh | sh` on a Mac.
+- **Remove juke**, with its sign-in, settings and Soloist. On Windows:
 
-Something wrong? Open an issue with your system, your terminal and a screenshot.
+```powershell
+irm https://quoona.github.io/juke-install/remove-win.ps1 | iex
+```
+
+On a Mac:
+
+```sh
+curl -fsSL https://quoona.github.io/juke-install/remove-mac.sh | sh
+```
+
+Something wrong? [Open an issue](https://github.com/quoona/juke/issues/new) with your system, your terminal and a screenshot.
 
 ## What it knows about you
 
-juke talks to Spotify and to nobody else. Your sign-in stays on your computer: locked to your Windows account, or on a Mac in a file that only you can read. Your Soloist key goes straight to Soloist, juke does not see it.
+juke talks to Spotify and to nobody else. Your sign-in stays on your computer: locked to your Windows account, or on a Mac in a file that only you can read. You paste the Soloist key into Soloist itself, in the same window: juke does not see it.
 
 ## Changing it
 
-Fork it and make it yours, or open a pull request here. Nobody but the owner writes to this repository, so every change comes in as a pull request.
+[Fork it](https://github.com/quoona/juke/fork) and make it yours, or open a pull request here. Changes come in as pull requests, and the owner merges them.
 
-You need .NET 10. `sh check/run.sh` builds juke and checks it against a pretend Spotify, on Windows (in Git Bash) and on macOS. The same checks run for each pull request.
+You need .NET 10 and nothing else, juke uses no packages. `sh check/run.sh` builds juke and checks it against a pretend Spotify, on Windows (in Git Bash) and on macOS. The same checks run for each pull request. The songs in the pictures come from there too: they do not exist, sadly.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The downloads contain the .NET runtime, Copyright (c) .NET Foundation and Contributors, [also MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT). Soloist is not part of juke: it comes from Spotify, under Spotify's own terms.
+MIT, see [LICENSE](LICENSE). The downloads contain the .NET runtime, Copyright (c) .NET Foundation and Contributors, [also MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT). Soloist is not part of juke: it comes from Spotify, under Spotify's own terms. Spotify is a trademark of Spotify AB.
