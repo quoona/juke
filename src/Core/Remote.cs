@@ -341,7 +341,7 @@ public partial class App
             var on = music.Playing;
             Tell(() => on ? spotify.Play(device.Id, null, null, null) : spotify.Tell(HttpMethod.Put, "pause"));
         }
-        else if (soloist.Health == Health.Starting) { wantPlay = true; Say("The player is starting"); }
+        else if (soloist.Health is Health.Starting or Health.Silent) { wantPlay = true; Say("The player is starting"); }
         else PickUp();
     }
 

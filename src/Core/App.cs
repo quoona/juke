@@ -74,7 +74,8 @@ public partial class App
 
     bool Roomy => W >= 96 && H >= 30;
     bool Crew => settings.Crew && W >= 110 && H >= (Night ? 36 : 33);
-    bool PlayerDown => elsewhere == null && soloist.Health is not (Health.Starting or Health.Ready);
+    // Without a connection it has nothing to say, and that is not its fault.
+    bool PlayerDown => elsewhere == null && soloist.Health is not (Health.Starting or Health.Ready) && !(netDown && soloist.Health == Health.Silent);
     // No connection only stops the show when it stops the sound.
     bool Offline => scene == Scene.Main && (PlayerDown || netDown && (!soloist.Here || waitingSince != Never && now - waitingSince > 1500));
     bool Still => !music.Playing || Offline;
@@ -99,6 +100,7 @@ public partial class App
             case Health.NoKey: return new("PLAYER HAS NO KEY", "K to paste your Soloist key");
             case Health.Unpaired: return new("PLAYER NOT PAIRED", "on your phone, in Spotify, pick the device juke");
             case Health.Expired: return new("PLAYER TOO OLD", "Enter gets the new one from Spotify");
+            case Health.Silent: return new("PLAYER NOT ANSWERING", "Enter starts it again");
             default: return new("PLAYER STOPPED", "Enter starts it again");
         }
         if (netDown) return new("NO CONNECTION", asking ? "trying now" : $"next try in {Math.Max(1, (int)Math.Ceiling((tryAt - now) / 1000))} s, Enter now");

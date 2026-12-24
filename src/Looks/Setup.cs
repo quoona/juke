@@ -217,7 +217,7 @@ public partial class App
 
     void KeyPageOf(bool room, bool pasting)
     {
-        var at = pasting ? 3 : soloist.Health is Health.Starting or Health.Stopped ? 4 : 1;
+        var at = pasting ? 3 : soloist.Health is Health.Starting or Health.Stopped or Health.Silent ? 4 : 1;
         Heading("Get a key for the player", "It shows Spotify that the player may run on your Premium account.");
         Todo(3, 1, "Press Enter, the key page opens. Same site as before", at);
         Todo(4, 2, "Accept the terms if it asks, make a key and copy it", at);
@@ -225,7 +225,7 @@ public partial class App
         Text(left + 3, top + 8, "Nothing shows while you paste, that is how it should be:", pasting ? theme.Warn : theme.Dim);
         Text(left + 3, top + 9, "the player reads the key itself, juke never sees it.", pasting ? theme.Warn : theme.Dim);
         if (room) { Stamp(KeyArt, left + 64, (top + 5) * 2 - Tick(500) % 2, theme.Warn); Block(left + 62, (top + 9) * 2, 24, 1, theme.Line); }
-        if (!pasting) { Status(PlayerState()); Bar(soloist.Health switch { Health.NoKey => "Enter open the page", Health.Stopped => "Enter start it again    K another key", Health.Missing or Health.Expired when soloist.Fetching == null => "Enter get the player    F open its folder", _ => "" }); return; }
+        if (!pasting) { Status(PlayerState()); Bar(soloist.Health switch { Health.NoKey => "Enter open the page", Health.Stopped or Health.Silent => "Enter start it again    K another key", Health.Missing or Health.Expired when soloist.Fetching == null => "Enter get the player    F open its folder", _ => "" }); return; }
         Status(("Paste the key down here, then press Enter.", theme.Accent, "Ctrl+C goes back."), 12); // Above the strip, in the smallest window too.
         Block(0, (H - KeyRows) * 2, W, KeyRows * 2, theme.Line);
     }
@@ -258,7 +258,7 @@ public partial class App
             Stamp(DevicesIcon, x + 14, py + 5, theme.Accent);
         }
         Status(PlayerState());
-        Bar(soloist.Health switch { Health.Unpaired => Helping ? "H the steps again    K paste the key again" : "H help", Health.Stopped => "Enter start it again    K paste the key again", _ => "" });
+        Bar(soloist.Health switch { Health.Unpaired => Helping ? "H the steps again    K paste the key again" : "H help", Health.Stopped or Health.Silent => "Enter start it again    K paste the key again", _ => "" });
     }
 
     (string, int, string) PlayerState() => soloist.Fetching is { } share ? ($"{Dots(now)} The player is still on its way, {share} %.", theme.Accent, "")
@@ -268,6 +268,7 @@ public partial class App
             Health.Expired => ("The player is too old. Press Enter for the new one.", theme.Alert, ""),
             Health.Missing => ("Press Enter to get the player from Spotify, about 10 MB.", theme.Accent, ""),
             Health.Stopped => ("The player stopped" + (soloist.LastWords.Trim() is { Length: > 0 } last ? ": " + last.Split('\n')[^1].Tidy() : "."), theme.Alert, "Press Enter to start it again."),
+            Health.Silent => ("The player does not answer.", theme.Alert, "Press Enter to start it again."),
             Health.NoKey => setupNote != "" ? (setupNote, theme.Alert, "Press Enter to open the key page again.") : ("Press Enter to open the key page.", theme.Accent, ""),
             Health.Unpaired => (Dots(now) + " Waiting for your tap. Nothing to press here.", theme.Accent, Helping ? "juke goes on by itself as soon as you pick it." : "Not in the list? Press H."),
             Health.Ready => ("Got it. You can put the phone away.", theme.Accent, ""),

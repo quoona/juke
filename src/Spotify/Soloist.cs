@@ -8,7 +8,8 @@ using System.Text.Json;
 
 namespace Juke;
 
-public enum Health { Missing, Starting, NoKey, Unpaired, Ready, Stopped, Expired }
+// Silent: it runs, but says nothing.
+public enum Health { Missing, Starting, NoKey, Unpaired, Ready, Stopped, Expired, Silent }
 
 // Spotify's own player without a window. juke starts it, talks to it on this computer only, and takes it down when it closes.
 public sealed class Soloist(Action<Action> post)
@@ -23,6 +24,7 @@ public sealed class Soloist(Action<Action> post)
     ClientWebSocket? socket;
     Process? process;
     TaskCompletionSource again = new();
+    CancellationTokenSource hangUp = new();
     string heard = ""; // The song it spoke of last.
 
     public Health Health { get; private set; } = Health.Starting;
@@ -50,7 +52,11 @@ public sealed class Soloist(Action<Action> post)
     public bool Held;
     // During setup it keeps trying, later it stays down until someone asks for it.
     public bool KeepTrying;
-    public void StartAgain() => again.TrySetResult();
+    public void StartAgain()
+    {
+        if (Health == Health.Silent) hangUp.Cancel();
+        again.TrySetResult();
+    }
 
     public async Task RunAsync()
     {
@@ -86,6 +92,9 @@ public sealed class Soloist(Action<Action> post)
         running.ErrorDataReceived += (_, e) => Note(e.Data);
         running.BeginOutputReadLine();
         running.BeginErrorReadLine();
+        hangUp = new();
+        // One that answers later than this is welcome all the same.
+        _ = Task.Delay(Quiet).ContinueWith(_ => post(() => { if (process == running && Health == Health.Starting) Health = Health.Silent; }));
 
         var asked = Environment.TickCount64;
         while (!running.HasExited && !File.Exists(portFile) && Environment.TickCount64 - asked < 20_000) await Task.Delay(100);
@@ -99,7 +108,7 @@ public sealed class Soloist(Action<Action> post)
         socket = null;
         if (!running.HasExited)
         {
-            // The line is gone but the player is not: start over with a fresh one.
+            // The line is gone but the player is not, or it never said a word: start over with a fresh one.
             running.Kill();
             await running.WaitForExitAsync();
             return Health.Stopped;
@@ -116,13 +125,13 @@ public sealed class Soloist(Action<Action> post)
     async Task Listen(int port)
     {
         using var line = new ClientWebSocket();
-        await line.ConnectAsync(new Uri($"ws://127.0.0.1:{port}"), CancellationToken.None);
+        await line.ConnectAsync(new Uri($"ws://127.0.0.1:{port}"), hangUp.Token);
         socket = line;
         var buffer = new byte[16 * 1024];
         using var message = new MemoryStream();
         while (line.State == WebSocketState.Open)
         {
-            var part = await line.ReceiveAsync(buffer.AsMemory(), CancellationToken.None);
+            var part = await line.ReceiveAsync(buffer.AsMemory(), hangUp.Token);
             if (part.MessageType == WebSocketMessageType.Close) return;
             message.Write(buffer, 0, part.Count);
             if (!part.EndOfMessage) continue;

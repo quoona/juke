@@ -198,7 +198,7 @@ public partial class App
         {
             case Health.Missing or Health.Expired: GetPlayer(); break;
             case Health.NoKey: GiveKey(); break;
-            case Health.Stopped: soloist.StartAgain(); break;
+            case Health.Stopped or Health.Silent: soloist.StartAgain(); break;
             case Health.Ready: PlayerDone(); break;
         }
         else if (char.ToLowerInvariant(ch) == 'h' && soloist.Health == Health.Unpaired) helping = !Helping;
