@@ -12,11 +12,35 @@ public static class Cover
     {
         var picture = Decode(file);
         if (Screen.Takes == Screen.Art.None) return ([], Tone(picture));
-        if (Screen.Takes == Screen.Art.Sixel) return (Sixels(Fit(picture, cells * 10, cells * 10, 4, background), cells * 10), Tone(picture));
-        // Twice as fine for the sharp screens of Macs, and as tall as its cells really are.
-        var (w, h) = (cells * 20, (int)Math.Round(cells / 2 * 20 * Mac.CellShape()));
-        var png = Convert.ToBase64String(Png(Fit(picture, w, h, 8, background), w, h));
-        return (Encoding.ASCII.GetBytes(Screen.Takes == Screen.Art.Iterm ? $"\x1b]1337;File=inline=1;width={cells};height={cells / 2};preserveAspectRatio=0;doNotMoveCursor=1:{png}\a" : Kitty(png, cells)), Tone(picture));
+        var (w, h, fine) = SizeOf(cells, cells / 2);
+        return (Write(Fit(picture, w, h, 4 * fine, background), w, h, cells, cells / 2), Tone(picture));
+    }
+
+    // Spotify's own mark, white, as its design rules ask on something dark: https://developer.spotify.com/documentation/design
+    // Bright is where it is, dark is what lies behind it.
+    const string Spotify = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwBAAAAAC3mUtaAAABvElEQVR42o1UPS9DURh+rwaL4TYqYpGKQRgwmURMDJYOJGVQIogYECT+gIjJVySE1NIJibUkTTsYxKBjB99NxEDSpFLR9PY8cs49t/ejveIZbs59n3Per/O8h0iiajSWYff7fnKgMQkBbclub8pAgu1a7bUlO8AWTXtVEhZoZpxx2PBm2GvgwIQkFpzEt26vRhkCgugrJ9KCSJYTmqgBFcBr6axEvBLRCYDi5cb0yMzaeakBeSIlA0RUowVBGZCpPIRm6ZoylpFB6oAfW6Mb4pxIUJc8oXhL/sIAshQCEBk8egLwGZ3SmS0gJ5Iy8bEsu5qnuKOClJ9IAQr0rP8/XJ2e3YlVoZ88QJF4dmxdv7T6Ob5NC/QCjPimL/OS5w2XgnixlNEmfQtX3+Sb3Tw8WO0W9yYYpgd/lOdv+g0JFB3psggRXfDcHAUCKVUQedESsOhwi7d14Jiv33v4N8ebCGzLlHxh42CWtx3gMb2CGpJEQtfCdTAGsNsVlajDUINiEToKk1JmTCV7WmxX950nomZ7unshQ4qugnOVaCUppv8eA9fBcR811+Ekj9s4uz4ARO3mk7Hzv0em/Fn6BQvS3EFhKDoxAAAAAElFTkSuQmCC";
+    public const int MarkColumns = 3, MarkRows = 2;
+
+    // 24 pixels wide, at the right edge of its cells and this many pixels from their top.
+    public static byte[] Mark(int down, int background)
+    {
+        var (w, h, fine) = SizeOf(MarkColumns, MarkRows);
+        var size = 24 * fine;
+        var (shape, whole) = (Fit(Decode(Convert.FromBase64String(Spotify)), size, size, 0, 0), new int[w * h]);
+        Array.Fill(whole, background);
+        for (var y = 0; y < size && y + down * fine < h; y++)
+            for (var x = 0; x < size; x++) whole[(y + down * fine) * w + w - size + x] = Screen.Mix(background, 0xffffff, (shape[y * size + x] & 255) / 255.0);
+        return Write(whole, w, h, MarkColumns, MarkRows);
+    }
+
+    // Twice as fine for the sharp screens of Macs, and as tall as its cells really are.
+    static (int W, int H, int Fine) SizeOf(int columns, int rows) => Screen.Takes == Screen.Art.Sixel ? (columns * 10, rows * 20, 1) : (columns * 20, (int)Math.Round(rows * 20 * Mac.CellShape()), 2);
+
+    static byte[] Write(int[] pixels, int w, int h, int columns, int rows)
+    {
+        if (Screen.Takes == Screen.Art.Sixel) return Sixels(pixels, w, h);
+        var png = Convert.ToBase64String(Png(pixels, w, h));
+        return Encoding.ASCII.GetBytes(Screen.Takes == Screen.Art.Iterm ? $"\x1b]1337;File=inline=1;width={columns};height={rows};preserveAspectRatio=0;doNotMoveCursor=1:{png}\a" : Kitty(png, columns, rows));
     }
 
     // The colour that stands out most, for the label of the record, the tape and the stage lights.
@@ -48,7 +72,7 @@ public static class Cover
     record Picture(int Width, int Height, int[] Pixels);
 
     // In pieces of 4096 characters.
-    static string Kitty(string png, int cells) => string.Concat(png.Chunk(4096).Select((piece, i) => $"\x1b_G{(i == 0 ? $"a=T,f=100,q=2,C=1,c={cells},r={cells / 2}," : "")}m={((i + 1) * 4096 < png.Length ? 1 : 0)};{new string(piece)}\x1b\\"));
+    static string Kitty(string png, int columns, int rows) => string.Concat(png.Chunk(4096).Select((piece, i) => $"\x1b_G{(i == 0 ? $"a=T,f=100,q=2,C=1,c={columns},r={rows}," : "")}m={((i + 1) * 4096 < png.Length ? 1 : 0)};{new string(piece)}\x1b\\"));
 
     static byte[] Png(int[] pixels, int w, int h)
     {
@@ -154,7 +178,7 @@ public static class Cover
         })];
     }
 
-    static byte[] Sixels(int[] pixels, int size)
+    static byte[] Sixels(int[] pixels, int w, int h)
     {
         static int Key(int color) => color >> 9 & 0x7c00 | color >> 6 & 0x3e0 | color >> 3 & 31;
         var counts = new int[32768];
@@ -188,34 +212,34 @@ public static class Cover
             sums[i, 0] += pixel >> 16 & 255; sums[i, 1] += pixel >> 8 & 255; sums[i, 2] += pixel & 255; sums[i, 3]++;
         }
 
-        var text = new StringBuilder($"\x1bP0;1q\"1;1;{size};{size}", size * size);
+        var text = new StringBuilder($"\x1bP0;1q\"1;1;{w};{h}", w * h);
         for (var i = 0; i < boxes.Count; i++)
         {
             int Percent(int channel) => (int)Math.Round(sums[i, channel] / (double)sums[i, 3] * 100 / 255);
             text.Append('#').Append(i).Append(";2;").Append(Percent(0)).Append(';').Append(Percent(1)).Append(';').Append(Percent(2));
         }
         // Six rows of pixels at a time, one pass for each colour in them.
-        var bits = new byte[256 * size];
-        for (var top = 0; top < size; top += 6)
+        var bits = new byte[256 * w];
+        for (var top = 0; top < h; top += 6)
         {
             Array.Clear(bits);
             var used = new bool[256];
-            for (var y = top; y < Math.Min(size, top + 6); y++)
-                for (var x = 0; x < size; x++)
+            for (var y = top; y < Math.Min(h, top + 6); y++)
+                for (var x = 0; x < w; x++)
                 {
-                    var i = paletteOf[Key(pixels[y * size + x])];
+                    var i = paletteOf[Key(pixels[y * w + x])];
                     used[i] = true;
-                    bits[i * size + x] |= (byte)(1 << y - top);
+                    bits[i * w + x] |= (byte)(1 << y - top);
                 }
             for (var i = 0; i < 256; i++)
             {
                 if (!used[i]) continue;
                 text.Append('#').Append(i);
-                for (var x = 0; x < size;)
+                for (var x = 0; x < w;)
                 {
-                    var (mark, run) = (bits[i * size + x], 1);
-                    while (x + run < size && bits[i * size + x + run] == mark) run++;
-                    if (mark == 0 && x + run == size) break;
+                    var (mark, run) = (bits[i * w + x], 1);
+                    while (x + run < w && bits[i * w + x + run] == mark) run++;
+                    if (mark == 0 && x + run == w) break;
                     if (run > 3) text.Append('!').Append(run).Append((char)(63 + mark)); else text.Append((char)(63 + mark), run);
                     x += run;
                 }

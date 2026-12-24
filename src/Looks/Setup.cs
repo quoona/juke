@@ -11,8 +11,9 @@ public partial class App
         var x = settings.Crew ? 20 : 2;
         var w = W - x - 2 & ~1;
         if (settings.Crew) { Member(Sprites.Ga, 10, 14); Block(3, 14, 14, 1, theme.Line); }
-        Text(x, 1, Cut(music.Track.Title, w), theme.Text, true);
-        Text(x, 2, Cut(music.Track.Artist, w), theme.Dim);
+        Text(x, 1, Cut(music.Track.Title, w - 9), theme.Text, true);
+        Text(x, 2, Cut(music.Track.Artist, w - 9), theme.Dim);
+        Mark(x + w, 1, 6, theme.Bg);
         var lit = music.Share * w;
         if (theme == Theme.Pandan) for (var i = 0; i < w / 2; i++) Text(x + i * 2, 4, "■", i < (int)(lit / 2) ? theme.Accent : Mix(theme.Line, theme.Dim, 0.3));
         else { Rule(x, 4, w, theme.Line); Rule(x, 4, (int)lit, theme.Accent); }
@@ -61,7 +62,7 @@ public partial class App
     }
 
     static readonly (string Keys, string Words)[] Help = [("Space", "play or pause"), ("N   B", "next, back"), (",   .", "15 seconds back, forward"), ("+   -", "volume"), ("S   R", "shuffle, repeat"), ("L", "like or unlike"),
-        ("A", "add the marked song to the queue"), ("/", "search"), ("← →", "tabs"), ("↑ ↓  PgUp PgDn", "move in the list"), ("Enter", "play or open what is marked"), ("M", "hide or show the crew"), ("T", "another look"), ("O", "open this song in Spotify"), ("Q", "pause and quit")];
+        ("A", "add the marked song to the queue"), ("/", "search"), ("← →", "tabs"), ("↑ ↓  PgUp PgDn", "move in the list"), ("Enter", "play or open what is marked"), ("M", "hide or show the crew"), ("Double-click", "one of the crew, for a solo"), ("T", "another look"), ("O", "open this song in Spotify"), ("Q", "pause and quit")];
 
     void DrawHelp()
     {

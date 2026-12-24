@@ -154,7 +154,7 @@ public partial class App
         var state = bad?.What ?? (music.Playing ? "PLAYING FROM" : "PAUSED IN");
         Text(x, 1, state, bad != null ? theme.Alert : theme.Dim);
         Text(x + state.Length + 1, 1, Cut(bad?.Help ?? FromName, w - state.Length - 11), theme.Text);
-        Right(x + w, 1, "Spotify", theme.Dim);
+        Mark(x + w, 1, 1, theme.Bg);
         var bar = 3;
         if (Crew)
         {

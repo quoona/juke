@@ -49,9 +49,9 @@ public partial class App
         var (at, crow) = ((int)((falling ? oldAt : shown) * w), turning && t > 500 && t < 1300);
         var dusk = Offline ? 0.8 : !turning ? 0 : falling ? Part(t, 0, 600) : 1 - Ease(Part(t, 800, 1400));
         Text(2, 1, "Juke", theme.Accent, true);
-        Right(W - 2, 1, "Spotify", theme.Dim);
+        Mark(W - 2, 1, 1, theme.Bg);
         var bad = Trouble();
-        Text(2, 2, Cut(bad != null ? $"{bad.What[0]}{bad.What[1..].ToLowerInvariant()}, {bad.Help}" : $"{(music.Playing ? "Playing from" : "Paused, from")} {FromName} on {DeviceWords}", w), bad != null ? theme.Alert : theme.Dim);
+        Text(2, 2, Cut(bad != null ? $"{bad.What[0]}{bad.What[1..].ToLowerInvariant()}, {bad.Help}" : $"{(music.Playing ? "Playing from" : "Paused, from")} {FromName} on {DeviceWords}", w - 9), bad != null ? theme.Alert : theme.Dim);
         var floor = 5;
         if (Crew)
         {

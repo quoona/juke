@@ -254,7 +254,8 @@ public partial class App
         var bad = Trouble();
         var label = bad?.What ?? (music.Playing ? "PLAYING FROM" : "PAUSED IN");
         Text(5, y + 1, label, bad != null ? theme.Alert : theme.Dim);
-        Text(6 + label.Length, y + 1, Cut(bad?.Help ?? FromName, left - 12 - label.Length), bad != null ? theme.Text : theme.Dim);
+        Text(6 + label.Length, y + 1, Cut(bad?.Help ?? FromName, left - 14 - label.Length), bad != null ? theme.Text : theme.Dim);
+        Mark(left, y + 1, 2, Paper);
         if (Crew)
         {
             const int tx = 30, tw = 24;
@@ -337,9 +338,10 @@ public partial class App
         }
         Block(0, 9, W, 1, Ahead);
         Block(0, 9, R(music.Share * W), 1, Glow);
-        Text(2, 5, Cut(music.Track.Title, W - 6), theme.Text, true);
-        Right(W - 2, 5, liked == true ? "♥" : "♡", LikeColor);
-        Text(2, 6, Cut(music.Track.Artist, W - 4), theme.Dim);
+        Text(2, 5, Cut(music.Track.Title, W - 14), theme.Text, true);
+        Mark(W - 2, 5, 5, theme.Bg);
+        Right(W - (Screen.Takes == Screen.Art.None ? 10 : 6), 5, liked == true ? "♥" : "♡", LikeColor);
+        Text(2, 6, Cut(music.Track.Artist, W - 14), theme.Dim);
         MiniLine(2, 7, W - 4);
     }
 

@@ -227,6 +227,18 @@ public partial class App
                 if (Sprites.Pair[r][c] == 'T') Block(x + (cells - Sprites.Pair[r].Length * scale) / 2 + c * scale, py + (cells - Sprites.Pair.Length * scale) / 2 + r * scale, scale, scale, Mix(card, ToneOf(music.Track), 0.45));
     }
 
+    readonly Dictionary<(int, int), byte[]> marks = [];
+
+    // Whose songs and covers these are: Spotify's mark, or its name where the terminal takes no pictures. x is where it ends.
+    void Mark(int x, int y, int down, int background)
+    {
+        if (Screen.Takes == Screen.Art.None) { Right(x, y, "Spotify", theme.Dim); return; }
+        // Not on a page that slides, and nothing may lie on it.
+        if (moving || help && Night) return;
+        if (!marks.TryGetValue((down, background), out var code)) marks[(down, background)] = code = Cover.Mark(down, background);
+        screen.Image(x - Cover.MarkColumns, y, Cover.MarkColumns, Cover.MarkRows, code);
+    }
+
     // Liking a song throws a heart up, taking it back lets one fall and break.
     void HeartAct()
     {

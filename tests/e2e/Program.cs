@@ -66,6 +66,8 @@ class Checks(string[] args)
         return done();
     }
     void See(string words, int ms = 3000) => Ok(Until(() => term.Has(words), ms), $"should show '{words}'");
+    // Spotify's mark is there, whole.
+    void Marked(int x, int y, string when) => Ok(Until(() => term.ArtShown(x, y, 3, 2) == 1), "Spotify's mark " + when);
     void Never(string words, string when) => Ok(!term.Has(words), $"should not show '{words}' {when}");
     void Shot(string name) { if (pictures != "") { Thread.Sleep(150); term.Dump(Path.Combine(pictures, name + ".json")); } }
     void Key(string keys, int after = 60) { term.Type(keys); Thread.Sleep(after); }
@@ -317,7 +319,7 @@ class Checks(string[] args)
     void Look(string look)
     {
         world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(2500);
-        Shot(look); Same("in " + look);
+        Shot(look); Same("in " + look); Marked(look == "nightdrive" ? 51 : look == "stage" ? 118 : 119, look == "nightdrive" ? 20 : 1, "in " + look);
         Key("n", 350); Shot(look + "-next1"); Thread.Sleep(350); Shot(look + "-next2"); Same("next in " + look); Thread.Sleep(1500);
         world.Start(world.Mixes[0], 1, "juke", true, 88_000); Thread.Sleep(900); Shot(look + "-half");
         Key("b", 100); Key("b", 400); Shot(look + "-back"); Thread.Sleep(1600);
@@ -330,7 +332,7 @@ class Checks(string[] args)
         Key("?", 200); See("All keys"); Shot(look + "-help"); var song = world.Current; Key("n", 200); Never("All keys", "after a key"); Ok(world.Current == song, "closing the help does nothing else");
         world.NetDown = true; world.Tell(new { type = "playback_changed", status = "buffering" }); Key("b", 100); Key("l", 2500); Ok(Until(() => term.All.Contains("no connection", StringComparison.OrdinalIgnoreCase)), "says there is no connection"); Shot(look + "-offline"); world.NetDown = false; Key(Enter, 900); world.Tell(new { type = "playback_changed", status = "playing" });
         Ok(Until(() => !term.All.Contains("no connection", StringComparison.OrdinalIgnoreCase)), "back online"); Thread.Sleep(900);
-        term.Resize(52, 9); Thread.Sleep(700); See("Space pause"); Shot(look + "-mini");
+        term.Resize(52, 9); Thread.Sleep(700); See("Space pause"); Marked(47, look == "nightdrive" ? 5 : 1, "in the small window of " + look); Shot(look + "-mini");
         term.Resize(120, 30); Thread.Sleep(700); Same(look + " at 120 x 30"); Ok(Until(() => term.All.Contains("all keys", StringComparison.OrdinalIgnoreCase)), "still offers all keys"); Shot(look + "-small");
         term.Resize(96, 30); Thread.Sleep(700); Ok(Until(() => term.All.Contains("all keys", StringComparison.OrdinalIgnoreCase)), "still offers all keys"); Shot(look + "-narrow");
         term.Resize(150, 45); Thread.Sleep(700); Same(look + " at 150 x 45"); Shot(look + "-big");
