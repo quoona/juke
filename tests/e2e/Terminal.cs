@@ -112,6 +112,26 @@ public sealed class Terminal : IDisposable
     public string All { get { lock (gate) return string.Join('\n', Enumerable.Range(0, H).Select(r => string.Concat(cells.Skip(r * W).Take(W).Select(c => c.Ch)).TrimEnd())); } }
     public bool Has(string words) => All.Contains(words);
 
+    // The cell where these words begin. Wide and combined letters make a line of text shorter or longer than its cells.
+    public (int X, int Y) Find(string words)
+    {
+        lock (gate) for (var i = 0; i < cells.Length; i++)
+            if (cells[i].Ch != "" && string.Concat(cells.Skip(i).Take(Math.Min(words.Length, W - i % W)).Select(c => c.Ch)).StartsWith(words, StringComparison.Ordinal)) return (i % W, i / W);
+        return (-1, -1);
+    }
+
+    // Pixels of one colour in the upper rows: how many, and their middle.
+    public (int Count, double X, double Y) Spot(int color, int rows)
+    {
+        var (n, sx, sy) = (0, 0.0, 0.0);
+        lock (gate) for (var i = 0; i < rows * W; i++)
+        {
+            var (c, half) = (cells[i], cells[i].Ch is "▀" or "█");
+            foreach (var (tone, down) in new[] { (half ? c.Fg : c.Bg, 0), (c.Ch == "█" ? c.Fg : c.Bg, 1) }) if (tone == color) { n++; sx += i % W; sy += i / W * 2 + down; }
+        }
+        return (n, sx / Math.Max(1, n), sy / Math.Max(1, n));
+    }
+
     public void Dump(string file)
     {
         lock (gate) File.WriteAllText(file, JsonSerializer.Serialize(new

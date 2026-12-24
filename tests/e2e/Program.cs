@@ -122,6 +122,8 @@ class Checks(string[] args)
             world.NetDown = part == "rough";
             if (part == "soloist") { RealSoloist(); return failed; }
             if (part == "mine") { Mine(); return failed; }
+            // A line-up of its own, and nobody waits five minutes until they sleep.
+            if (part == "crew" && Environment.GetEnvironmentVariable("JUKE_SEATS") == null) Environment.SetEnvironmentVariable("JUKE_SEATS", "3");
             if (part == "setup") Setup(); else Ready();
             switch (part)
             {
@@ -130,6 +132,7 @@ class Checks(string[] args)
                 case "elsewhere": Elsewhere(); break;
                 case "troubles": Troubles(); break;
                 case "stage" or "sunrise" or "nightdrive": Look(part); break;
+                case "crew": Crew(); break;
                 case "restart": Restart(); break;
                 case "rough": Rough(); break;
                 case "cost": Cost(); break;
@@ -368,6 +371,47 @@ class Checks(string[] args)
         string[] looks = ["stage", "sunrise", "nightdrive"];
         for (var i = 1; i < 4; i++) { Key("t", 700); var next = looks[(Array.IndexOf(looks, look) + i) % 3]; Ok(Shown() == next, "T goes to " + next); }
         Same("after trying all looks");
+    }
+
+    // Who stands where, and what happens when somebody is clicked. Everyone is known by a colour that no one else has.
+    void Crew()
+    {
+        int[] coats = [0x9fb3cc, 0x7d5231, 0xa3c76d, 0xa86f3c, 0xe9d9bd];
+        const int rows = 18, eye = 0x15110e;
+        (double X, double Y)[] Places() => [.. coats.Select(c => { var at = term.Spot(c, rows); return (at.X, at.Y); })];
+        int Moved((double X, double Y)[] from, (double X, double Y)[] to) => from.Zip(to).Count(p => Math.Abs(p.First.X - p.Second.X) + Math.Abs(p.First.Y - p.Second.Y) > 6);
+        void ClickOn(string words, int right = 0) { See(words); var (x, y) = term.Find(words); Click(x + right, y); }
+
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(2500);
+        var home = Places(); Shot("crew-stage");
+        Key("s", 1300); Ok(Moved(home, Places()) == 5, "shuffle sends everyone to another place"); Shot("crew-stage-mixed");
+        Key("s", 1300); Ok(Moved(home, Places()) == 0, "without shuffle all are home again");
+        Key("n", 2000); Ok(Moved(home, Places()) == 0, "another song leaves everyone where they are");
+        var don = ((int)home[0].X, (int)home[0].Y / 2);
+        Never("!", "before a click"); Click(don.Item1, don.Item2); See("!", 400); Shot("crew-stage-jump"); Never("the others", "after one click"); Ok(Until(() => !term.Has("!"), 1500), "and down again");
+        Thread.Sleep(600); Click(don.Item1, don.Item2, 2); See("don on horn"); Key(Esc, 200);
+        ClickOn("VOL ■", 4 + 2); Ok(Until(() => world.Volume == 30), "a click on the third square is volume 30"); ClickOn("[- +]", 3); Ok(Until(() => world.Volume == 40), "and + one more");
+        ClickOn("♡ Not liked", 3); Ok(Until(() => world.Liked.Any(s => s.Uri == world.Current!.Uri)), "a click on Not liked likes"); See("♥ Liked"); Thread.Sleep(600); ClickOn("♥ Liked"); Ok(Until(() => world.Liked.All(s => s.Uri != world.Current!.Uri)), "and back");
+
+        Key("t", 800); Shot("crew-sunrise"); Ok(Moved(home, Places()) > 0, "the look changed");
+        ClickOn("Shuffle off"); Ok(Until(() => world.Shuffle), "Shuffle can be clicked"); Thread.Sleep(1300); Shot("crew-sunrise-mixed"); ClickOn("Shuffle on"); Ok(Until(() => !world.Shuffle), "and off");
+        ClickOn("Repeat off"); Ok(Until(() => world.Repeat == "context"), "Repeat can be clicked"); ClickOn("Repeat on"); Thread.Sleep(600); ClickOn("Repeat one"); Ok(Until(() => world.Repeat == "off"), "and off");
+        ClickOn("- +"); Ok(Until(() => world.Volume == 30), "- can be clicked"); Thread.Sleep(600); ClickOn("- +", 2); Ok(Until(() => world.Volume == 40), "+ too");
+        ClickOn("♡ Not liked"); Ok(Until(() => world.Liked.Any(s => s.Uri == world.Current!.Uri)), "and Not liked");
+        Thread.Sleep(1500); Key(" ", 700);
+        // With coffee nothing moves but the steam, so a blink is two dark pixels less.
+        var (open, low, seen) = (0, int.MaxValue, 0);
+        for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 5000; Thread.Sleep(10)) { var n = term.Spot(eye, 14).Count; open = Math.Max(open, n); if (n < low && n > 0) { low = n; if (pictures != "") term.Dump(Path.Combine(pictures, "crew-blink.json")); } if (n == open - 2) seen++; }
+        Ok(low == open - 2 && seen > 0, $"one of them blinks, never two at once (dark pixels {low} to {open})");
+
+        Key("t", 900); Shot("crew-night-coffee"); Key(" ", 1500); Shot("crew-nightdrive"); var van = Places(); Key("s", 1300); Shot("crew-nightdrive-mixed"); Ok(Moved(van, Places()) == 5, "all change places in the van"); Key("s", 1300);
+        var bara = Places()[1]; Click((int)bara.X, (int)bara.Y / 2); See("!", 400); Shot("crew-nightdrive-jump"); Thread.Sleep(900); Click((int)bara.X, (int)bara.Y / 2, 2); See("bara on drums"); Key(Esc, 200);
+
+        Key("t", 800); home = Places(); Key(" "); See("dozed off", 9000); Shot("crew-asleep");
+        Click((int)term.Spot(coats[0], rows).X, (int)term.Spot(coats[0], rows).Y / 2); See("!", 400); See("dozed off");
+        Key(" ", 150); See("!", 600); Shot("crew-awake"); Thread.Sleep(2200); Ok(Moved(home, Places()) == 5, "after a sleep everyone has a new place"); Shot("crew-new");
+        term.Resize(52, 9); Thread.Sleep(700); Click(10, 4); See("!", 400); Shot("crew-mini-jump"); term.Resize(124, 36); Thread.Sleep(700);
+        Same("after all that");
     }
 
     void Restart()

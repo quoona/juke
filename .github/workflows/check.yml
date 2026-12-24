@@ -21,7 +21,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: PARTS="setup playing finding" sh tests/run.sh
-      - run: PARTS="elsewhere troubles restart" sh tests/run.sh
+      - run: PARTS="elsewhere troubles restart crew" sh tests/run.sh
         if: always()
       - run: PARTS="stage sunrise nightdrive rough" sh tests/run.sh
         if: always()
@@ -50,7 +50,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: PARTS="setup playing finding" sh tests/run.sh
-      - run: PARTS="elsewhere troubles restart" sh tests/run.sh
+      - run: PARTS="elsewhere troubles restart crew" sh tests/run.sh
         if: always()
       - run: PARTS="stage sunrise nightdrive rough" sh tests/run.sh
         if: always()
