@@ -232,7 +232,7 @@ public partial class App
         var ready = 1 + (soloist.Health is Health.Starting ? 0 : 1) + (playlistsLoading ? 0 : 1) + (firstLook ? 1 : 0);
         var goal = now - sceneStart > 8000 ? 1 : Math.Min((now - sceneStart) / 2150, ready / 4.0 + 0.001);
         loaded = Math.Min(1, loaded + Math.Clamp(goal - loaded, 0, step / 700));
-        if (loaded >= 1 && (age == 0 || now - sceneStart > 4000)) loadedAt = now;
+        if (loaded >= 1 && (age == 0 || !Roomy || now - sceneStart > 4000)) loadedAt = now;
         if (age == 0 || !Roomy || settings.AgeSaid > DateTime.UtcNow.AddDays(-7)) return;
         settings.AgeSaid = DateTime.UtcNow;
         Remember();
