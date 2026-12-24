@@ -27,14 +27,16 @@ def say(keys):
     os.write(screen, keys)
 
 
-# v0.3.0 has no page that comes first.
-if wait(60, 'Three small things', '1 of 5') != '1 of 5':
+# Only what changed is sent, so a letter that was there before is missing: these words come whole.
+page = wait(60, 'Two small things', 'Three small things', '1 of 5')
+if page != '1 of 5': say(b'\r')
+if page == 'Two small things': wait(5, 'Get a key for the player')
+else: # Up to v0.3.1 the app at Spotify comes first.
+    if page != '1 of 5': wait(5, 'tick the box, then click Save')
+    say(b'abc123')
+    time.sleep(1)
     say(b'\r')
-    wait(5, 'Make your own app')
-say(b'abc123')
-time.sleep(1)
-say(b'\r')
-wait(5, 'this has 6')
+    wait(5, 'this has 6')
 again = subprocess.run('JUKE_QUIET=1 sh < install/mac.sh', shell=True, capture_output=True, text=True).stdout
 assert 'juke is open' in again, again
 say(b'\x03')
