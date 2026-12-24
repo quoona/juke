@@ -324,7 +324,7 @@ public partial class App
                 return Song(next.Track, () => PlayQueued(i)) with { Right = (next.ByHand ? "queued " : "") + Clock(next.Track.Ms), Live = false };
             case 1 when opened == null:
                 var list = playlists[i];
-                return new Row(list.Name, music.ContextUri == list.Uri ? "playing" : "", list.BySpotify ? "by Spotify" : $"{list.Count} songs", "/open " + list.Name, () => OpenList(list), null, music.ContextUri == list.Uri);
+                return new Row(list.Name, music.ContextUri == list.Uri ? "playing" : "", list.BySpotify ? "by Spotify" : list.Count == 1 ? "1 song" : $"{list.Count} songs", "/open " + list.Name, () => OpenList(list), null, music.ContextUri == list.Uri);
             case 1 when shelf.Closed:
                 return new Row("Play it from the start", "Spotify keeps this list to itself", "", "/play " + opened!.Name, () => PlayList(opened));
             case 1:
