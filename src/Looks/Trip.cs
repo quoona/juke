@@ -3,7 +3,7 @@ namespace Juke;
 // Third look: a night drive. The van is the playhead, and every album takes the crew somewhere else.
 public partial class App
 {
-    const int Paper = 0x151b3e, Edge = 0x4a559c, Shade = 0x090c20, Road = 0x20244a, Dash = 0x6f76ad, Ahead = 0x3a427d, Glow = 0xffd166, Moon = 0xf6ecc9, VanLength = 60;
+    const int Paper = 0x151b3e, Edge = 0x4a559c, Shade = 0x090c20, Road = 0x20244a, Ahead = 0x3a427d, Glow = 0xffd166, Moon = 0xf6ecc9, VanLength = 60;
     static readonly int[] NightSky = [0x0c1029, 0x11173a, 0x18204b, 0x212c5e];
 
     // Flat shapes on purpose: when they scroll only their edges change, so the terminal has little to redraw.
@@ -12,7 +12,7 @@ public partial class App
         void P(int x, int py, int h, int color) => screen.Block(x, py, 1, h, color);
         var (far, mid, near) = ((int)Math.Floor(d * 0.2), (int)Math.Floor(d * 0.5), (int)Math.Floor(d));
         for (var i = 0; i < 4; i++) Block(0, new[] { 0, 6, 11, 15 }[i], w, new[] { 6, 5, 4, 6 }[i], NightSky[i]);
-        for (var i = 0; i < 46; i++) if ((Tick(900) + i) % 7 != 0) P((int)(Hash(i) * w), (int)(Hash(i + 90) * 14), 1, i % 5 != 0 ? 0x4b568f : 0xc9cff0);
+        for (var i = 0; i < 32; i++) if ((Tick(900) + i) % 7 != 0) P((int)(Hash(i) * w), (int)(Hash(i + 90) * 12), 1, i % 8 != 0 ? 0x3d4780 : 0xa9b0dc);
         var mx = w - 24;
         for (var j = -4; j <= 4; j++) for (var i = -4; i <= 4; i++) if (i * i + j * j < 19 && (i - 2) * (i - 2) + (j + 1) * (j + 1) > 11) P(mx + i, 6 + j, 1, Moon);
         for (var x = 0; x < w; x++)
@@ -39,25 +39,21 @@ public partial class App
                 P(x, 19 - rock, rock + 1, 0x1f2c5c);
                 // Flooded paddies: water with glints, green banks, young rice.
                 P(x, 20, 10, 0x1f4a49); P(x, 22, 2, 0x25507a); P(x, 25, 3, 0x25507a);
-                foreach (var y in (ReadOnlySpan<int>)[22, 25, 27]) if (Hash(Math.Floor((m + y * 7) / 3.0) + y * 17) > 0.8) P(x, y, 1, 0x7fa6cc);
-                foreach (var y in (ReadOnlySpan<int>)[23, 26]) if (Hash(m * 3 + y) > 0.72) P(x, y, 1, 0x4f9a6c);
+                foreach (var y in (ReadOnlySpan<int>)[22, 25, 27]) if (Hash(Math.Floor((m + y * 7) / 3.0) + y * 17) > 0.88) P(x, y, 1, 0x4f7ba6);
+                foreach (var y in (ReadOnlySpan<int>)[23, 26]) if (Hash(m * 3 + y) > 0.8) P(x, y, 1, 0x37705c);
             }
             else
             {
-                var tower = 3 + (int)(Hash(Math.Floor(f / 6.0)) * 11);
-                P(x, 20 - tower, tower + 10, 0x1d2857);
-                if (Mod(f, 6) > 0 && Mod(f, 2) == 1 && Hash(f * 7) > 0.45) for (var py = 20 - tower + 1; py < 19; py += 3) if (Hash(f * 3 + py) > 0.5) P(x, py, 1, 0x6d6a72);
-                // Tube houses: narrow, tall, lit, under a string of lanterns.
+                // Tube houses: narrow, tall, asleep but for a few windows, so the van stays the brightest thing on the road.
                 var (n, at) = ((int)Math.Floor(m / 7.0), Mod(m, 7));
                 var tall = 9 + (int)(Hash(n + 40) * 8);
-                var color = (int)(Hash(n) * 5) switch { 0 => 0x4a4488, 1 => 0x2f5a80, 2 => 0x5c3f70, 3 => 0x33606a, _ => 0x4d4c90 };
-                if (at < 6) { P(x, 30 - tall, tall, color); P(x, 30 - tall, 1, Mix(color, 0xffffff, 0.22)); } else P(x, 21, 9, Shade);
-                if (at is 1 or 4) for (var py = 30 - tall + 2; py < 26; py += 3) P(x, py, 2, Hash(n * 13 + py + at) > 0.35 ? 0xffd48a : 0x23284f);
-                if (at is 2 or 3) P(x, 27, 3, 0x1b2047);
+                var color = Hash(n) < 0.5 ? 0x161d45 : 0x1a2250;
+                if (at < 6) { P(x, 30 - tall, tall, color); P(x, 30 - tall, 1, Mix(color, 0xffffff, 0.08)); } else P(x, 21, 9, 0x11173a);
+                if (at is 1 or 4) for (var py = 30 - tall + 2; py < 26; py += 3) if (Hash(n * 13 + py + at) > 0.78) P(x, py, 2, 0x7d6a5c);
+                // The lanterns hang above everybody's head.
                 var hang = near + x;
-                var sag = 9 + R(2 * Math.Sin(Mod(hang, 24) / 24.0 * Math.PI));
-                P(x, sag, 1, 0x4a559c);
-                if (Mod(hang, 8) is 4 or 5) P(x, sag + 1, 2, Mod((int)Math.Floor(hang / 8.0), 3) switch { 0 => 0xff6b5e, 1 => 0xffd166, _ => 0xff9f6e });
+                P(x, Mod(hang, 24) is > 6 and < 19 ? 1 : 0, 1, 0x2c3568);
+                if (Mod(hang, 24) < 2) P(x, 1, 2, Mod((int)Math.Floor(hang / 24.0), 2) == 0 ? 0xa8585c : 0xa87c58);
             }
         }
         const int step = 46;
@@ -75,7 +71,6 @@ public partial class App
             if (life < 0.55) P((int)(((Hash(i + 7) * w - near * 0.8 + Math.Sin(now / 900 + i) * 3) % w + w) % w), 20 + (int)(Hash(i + 20) * 9), 1, life < 0.3 ? 0xe9f58a : 0x7f9a5a);
         }
         Block(0, 30, w, 6, Road);
-        for (var x = 0; x < w; x++) if (Mod(x + near, 14) < 7) P(x, 33, 1, Dash);
     }
 
     void Head(int who, int x, int py, int bob) => Art((Asleep ? Sprites.Naps : Sprites.Bare)[who][..Math.Max(0, 6 - bob)], who, x, py + bob);
@@ -185,7 +180,7 @@ public partial class App
     void Deck(int x, int py, int edge)
     {
         var (t, spin) = (SwapT, Still ? 0 : Tick(140) % 8);
-        Block(x - 1, py - 1, 20, 12, t is > 1050 and < 1250 ? Glow : Edge); Block(x, py, 18, 10, Shade); Block(x + 4, py + 5, 2, 2, Edge); Block(x + 12, py + 5, 2, 2, Edge);
+        Block(x - 1, py - 1, 20, 12, t is > 1050 and < 1250 ? Glow : Paper); Block(x, py, 18, 10, Shade); Block(x + 4, py + 5, 2, 2, Edge); Block(x + 12, py + 5, 2, 2, Edge);
         if (t >= Swap) { Tape(x, py, ToneOf(music.Track), spin); return; }
         screen.Clip(x - 1, 0, edge, H * 2);
         var (walk, foot) = ((1 - Ease(Part(t, 0, 200)) + Part(t, 1250, Swap)) * 11, t is < 200 or > 1250 ? Steps : 0);
@@ -240,7 +235,7 @@ public partial class App
             var helper = SwapT < Swap ? wentBack ? Sprites.Muop : Sprites.Vang : -1;
             Van(x, Offline ? [Sprites.Muop, Sprites.Ga] : parked ? [Sprites.Coc, Sprites.Bara, Sprites.Don, Sprites.Ga] : [.. Cabin.Where(who => who != helper)], !Still);
             if (Offline) Push(x);
-            SeekBar(0, 14, W, 4, 0, W - 9);
+            SeekBar(0, 14, W, 3, 0, W - 9);
         }
         else
         {
@@ -248,10 +243,10 @@ public partial class App
             Block(2, 5, R(music.Share * (W - 4)), 1, Glow);
             SeekBar(2, 2, W - 4, 1, 2, W - 4);
         }
+        Times(2, bar, W - 4);
         if (drop >= 18) return;
         if (Crew && drop > 0) Block(0, (18 + drop) * 2, W, H * 2, theme.Bg);
         screen.OffsetY = drop;
-        Times(2, bar + 1, W - 4);
         var left = Crew ? 54 : Math.Clamp(W - 70, 36, 54);
         var (y, h) = (bar + 2, H - 4 - bar);
         Panel(2, y, left, h);
@@ -259,15 +254,15 @@ public partial class App
         var bad = Trouble();
         var label = bad?.What ?? (music.Playing ? "PLAYING FROM" : "PAUSED IN");
         Text(5, y + 1, label, bad != null ? theme.Alert : theme.Dim);
-        Text(6 + label.Length, y + 1, Cut(bad?.Help ?? FromName, left - 7 - label.Length), bad != null ? theme.Text : theme.Dim);
+        Text(6 + label.Length, y + 1, Cut(bad?.Help ?? FromName, left - 12 - label.Length), bad != null ? theme.Text : theme.Dim);
         if (Crew)
         {
             const int tx = 30, tw = 24;
             CoverArt(5, y + 3, 22);
-            var yy = y + 2;
-            foreach (var line in Wrap(track.Title, tw, 2)) Text(tx, yy++, line, theme.Text, true);
-            Text(tx, yy++, Cut(track.Artist, tw), theme.Text);
-            Text(tx, yy++, Cut(track.Album, tw), theme.Dim);
+            var (yy, title) = (y + 3, Wrap(track.Title, tw, 2).ToList());
+            foreach (var line in title) Text(tx, yy++, line, theme.Text, true);
+            Text(tx, yy++, Cut(title.Count > 1 && track.Album != "" ? $"{track.Artist}, {track.Album}" : track.Artist, tw), theme.Text);
+            if (title.Count < 2) Text(tx, yy++, Cut(track.Album, tw), theme.Dim);
             Text(tx, yy, LikeWords, LikeColor);
             Volume(tx, y + 7, Glow);
             Deck(tx, (y + 9) * 2, 55);

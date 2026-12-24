@@ -318,7 +318,7 @@ public partial class App
     bool Blink => Tick(500) % 2 == 0;
     string LikeWords => liked == true ? "♥ Liked" : "♡ Not liked";
     int LikeColor => liked == true ? theme.Alert : theme.Dim;
-    string RepeatWord => music.Repeat == "track" ? "REPEAT ONE" : "REPEAT";
+    string RepeatWord => "REPEAT " + (music.Repeat switch { "off" => "OFF", "track" => "ONE", _ => "ON" });
 
     // The everyday keys, the same in every look. The rest is behind ?.
     List<(string Key, string Name, Action Press)> Hints()
@@ -344,10 +344,10 @@ public partial class App
         Text(x, y, Clock(music.Position), theme.Text);
         Right(x + w, y, Clock(music.Track.Ms), theme.Dim);
         var mid = x + w / 2;
-        Right(mid - 2, y, "[S] SHUFFLE", music.Shuffle ? theme.Accent : theme.Dim);
+        Right(mid - 2, y, "[S] SHUFFLE " + (music.Shuffle ? "ON" : "OFF"), music.Shuffle ? theme.Accent : theme.Dim);
         Text(mid + 2, y, "[R] " + RepeatWord, music.Repeat != "off" ? theme.Accent : theme.Dim);
-        OnClick(mid - 13, y, 11, 1, () => Press('s'));
-        OnClick(mid + 2, y, 10, 1, () => Press('r'));
+        OnClick(mid - 17, y, 15, 1, () => Press('s'));
+        OnClick(mid + 2, y, 14, 1, () => Press('r'));
     }
 
     void Volume(int x, int y, int lit, bool number = false)

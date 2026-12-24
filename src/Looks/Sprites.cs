@@ -44,7 +44,7 @@ public static class Sprites
     public static readonly int[][] Colors =
     [
         Paint(0xf5ead6, 0xa9744a, 0xffffff, 0xa3c76d), Paint(0xd9a05b, 0xa86f3c, 0xf5ead6), Paint(0xe9d9bd, 0xa9744a, 0xfffaf0, 0xa3c76d),
-        Paint(0xa9744a, 0x7d5231, 0xdcb88d), Paint(0xa3c76d, 0x7b9c4c, 0xdbe8b0), Paint(0xa3c76d, 0x7b9c4c, 0xc3e08f)
+        Paint(0xa9744a, 0x7d5231, 0xdcb88d), Paint(0xa3c76d, 0x7b9c4c, 0xdbe8b0), Paint(0x9fb3cc, 0x6f86a3, 0xcbd8e8)
     ];
 
     public static readonly string[] Note = [".TT", ".T.", "TT.", "TT."], Pair = [".TTTT", ".T..T", ".T..T", "TT.TT", "TT.TT"], Hush = ["T.T.T"];
