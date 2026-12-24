@@ -36,9 +36,17 @@ public partial class App
     // A call to the Web API, whose answer also says that the connection is fine.
     void Call<T>(Func<Task<T>> call, Action<T> then, Action<Exception>? failed = null) => Ask(call, answer =>
     {
-        if (netDown) { netDown = false; Say("Back online"); if (coverFile == null) coverUrl = ""; }
+        Online();
         then(answer);
     }, failed);
+
+    void Online()
+    {
+        if (!netDown) return;
+        netDown = false;
+        Say("Back online");
+        if (coverFile == null) coverUrl = "";
+    }
 
     void Tell(Func<Task> call, Action? failed = null) => Call(async () => { await call(); return true; }, _ => LookSoon(), _ => { failed?.Invoke(); LookSoon(); });
 
@@ -48,8 +56,11 @@ public partial class App
         if (trouble.Kind == Fault.Offline)
         {
             if (!netDown) (netDown, tryAt) = (true, now + 6000);
+            return;
         }
-        else if (trouble.Kind == Fault.WrongKey) wrongKey = true;
+        // A no is an answer too, so the connection is fine.
+        Online();
+        if (trouble.Kind == Fault.WrongKey) wrongKey = true;
         // The top line says these two already.
         else if (trouble.Kind is not (Fault.SignedOut or Fault.Limit)) Say(trouble.Message);
     }
