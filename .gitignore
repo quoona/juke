@@ -1,0 +1,7 @@
+app/
+bin/
+obj/
+data/
+soloist/
+*.key
+.DS_Store

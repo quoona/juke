@@ -1,0 +1,56 @@
+name: install
+on:
+  push:
+    branches: [main]
+    paths: ['get/**', 'check/terminal.py', '.github/workflows/install.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  JUKE_QUIET: 1
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          cat get/mac.sh | sh
+          # Again, with the line that people paste.
+          curl -fsSL https://quoona.github.io/juke-install/mac.sh | sh
+          zsh -lc 'which juke && juke help'
+          cat get/remove-mac.sh | sh
+          [ ! -e "$HOME/Library/Application Support/juke" ]
+          [ ! -e "$HOME/.local/bin/juke" ]
+          if grep -s '# juke$' "$HOME/.zprofile"; then exit 1; fi
+      - name: In a terminal
+        env:
+          JUKE_QUIET: ''
+          TERM: xterm-256color
+        run: |
+          python3 check/terminal.py
+          cat get/remove-mac.sh | sh
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          $was = [Environment]::GetEnvironmentVariable('Path', 'User')
+          Get-Content -Raw get/win.ps1 | iex
+          # Again, with the line that people paste.
+          irm https://quoona.github.io/juke-install/win.ps1 | iex
+          $now = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (@($now -split ';' | Where-Object { $_ -like '*Programs\juke\app' }).Count -ne 1) { throw "PATH: $now" }
+          juke help
+          if ($LASTEXITCODE -ne 0) { throw 'juke does not start' }
+          Get-Content -Raw get/remove-win.ps1 | iex
+          $end = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ((Test-Path "$env:LOCALAPPDATA\Programs\juke") -or $end.Trim(';') -ne $was.Trim(';')) { throw "left behind: $end / $was" }

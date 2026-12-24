@@ -1,0 +1,447 @@
+using System.Diagnostics;
+using System.Net.Http;
+using JukeCheck;
+
+// This program is also the pretend soloist.exe and the pretend browser.
+if (args.Contains("setup-api-key"))
+{
+    Console.Write("Enter your Spotify Soloist API key: ");
+    var key = Console.ReadLine();
+    if (string.IsNullOrWhiteSpace(key)) return 1;
+    Directory.CreateDirectory(args[^1]);
+    File.WriteAllText(Path.Combine(args[^1], "key"), "saved");
+    return 0;
+}
+if (args.Contains("--ws"))
+{
+    var data = args[Array.IndexOf(args, "--data-dir") + 1];
+    if (!File.Exists(Path.Combine(data, "key"))) { Console.Error.WriteLine("error: no API key found, run setup-api-key first"); return 1; }
+    File.WriteAllText(Path.Combine(data, "volume"), args[Array.IndexOf(args, "--initial-volume") + 1]);
+    File.WriteAllText(Path.Combine(data, "soloist.pid"), Environment.ProcessId.ToString());
+    File.WriteAllText(Path.Combine(data, "ws.port"), Environment.GetEnvironmentVariable("JUKECHECK_PORT"));
+    Thread.Sleep(Timeout.Infinite);
+}
+if (args is ["open" or "copy", var page])
+{
+    if (args[0] == "copy") page = "copy " + page;
+    if (page.StartsWith("http://127.0.0.1")) new HttpClient().GetStringAsync(page).Wait();
+    File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "opened.txt"), page + "\n");
+    return 0;
+}
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+return new Checks(args).Run();
+
+class Checks(string[] args)
+{
+    readonly World world = new();
+    readonly string folder = Path.Combine(Path.GetTempPath(), "jukecheck-" + Environment.ProcessId);
+    readonly string pictures = args.SkipWhile(a => a != "--pictures").Skip(1).FirstOrDefault() ?? "";
+    readonly string app = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "app", Windows ? "juke.exe" : "juke"));
+    static readonly bool Windows = OperatingSystem.IsWindows();
+    static readonly string Player = Windows ? "soloist.exe" : "soloist";
+    Terminal term = null!;
+    int failed, passed;
+
+    void Ok(bool good, string what)
+    {
+        if (good) { passed++; return; }
+        failed++;
+        Console.WriteLine($"FAIL {what}\n   {world.Active} {world.Current?.Title} playing={world.Playing} at {world.Position}\n{term.All}\n");
+    }
+
+    bool Until(Func<bool> done, int ms = 3000)
+    {
+        for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < ms; Thread.Sleep(20)) if (done()) return true;
+        return done();
+    }
+    void See(string words, int ms = 3000) => Ok(Until(() => term.Has(words), ms), $"should show '{words}'");
+    void Never(string words, string when) => Ok(!term.Has(words), $"should not show '{words}' {when}");
+    void Shot(string name) { if (pictures != "") { Thread.Sleep(150); term.Dump(Path.Combine(pictures, name + ".json")); } }
+    void Key(string keys, int after = 60) { term.Type(keys); Thread.Sleep(after); }
+    // The cursor position is asked for by some keys only, plain letters go one by one.
+    void Type(string words) { foreach (var rune in words.EnumerateRunes()) Key(rune.ToString(), 15); }
+    void Click(int x, int y, int times = 1) { for (var i = 0; i < times; i++) Key($"\x1b[<0;{x + 1};{y + 1}M\x1b[<0;{x + 1};{y + 1}m", 40); }
+    const string Up = "\x1b[A", Down = "\x1b[B", RightKey = "\x1b[C", LeftKey = "\x1b[D", Enter = "\r", Esc = "\x1b";
+
+    void Open(int w = 124, int h = 36) => term = new Terminal(app, "here", w, h);
+
+    void PutSoloist()
+    {
+        Directory.CreateDirectory(Path.Combine(folder, "soloist"));
+        foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "jukecheck*")) File.Copy(file, Path.Combine(folder, "soloist", file == Environment.ProcessPath ? Player : Path.GetFileName(file)), true);
+    }
+
+    // On a Mac the player outlives a juke that was killed, until the next start.
+    void EndPlayer()
+    {
+        try { Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")))).Kill(); }
+        catch (Exception problem) when (problem is IOException or ArgumentException or FormatException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+    }
+
+    // What the pretend browser and the clipboard were given.
+    static bool Opened(string words) { try { return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "opened.txt")).Contains(words); } catch (IOException) { return false; } }
+
+    // The pretend Soloist as Spotify packs the real one, and gone from its folder.
+    void Pack()
+    {
+        PutSoloist();
+        var (from, to) = (Path.Combine(folder, "soloist"), Path.Combine(folder, "package"));
+        if (Windows) System.IO.Compression.ZipFile.CreateFromDirectory(from, to);
+        else { using var zip = new System.IO.Compression.GZipStream(File.Create(to), System.IO.Compression.CompressionLevel.Fastest); System.Formats.Tar.TarFile.CreateFromDirectory(from, zip, false); }
+        Directory.Delete(from, true);
+        world.Package = File.ReadAllBytes(to);
+    }
+
+    public int Run()
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var (name, value) in new[] { ("JUKE_DATA", Path.Combine(folder, "data")), ("JUKE_SOLOIST", Path.Combine(folder, "soloist", Player)), ("JUKE_API", $"http://127.0.0.1:{world.Port}/v1/"), ("JUKE_ACCOUNTS", $"http://127.0.0.1:{world.Port}/"),
+            ("JUKE_OPEN", Environment.ProcessPath!), ("JUKE_SOLOIST_FROM", $"http://127.0.0.1:{world.Port}/soloist"), ("JUKECHECK_PORT", world.Port.ToString()) }) Environment.SetEnvironmentVariable(name, value);
+        try
+        {
+            var part = args.FirstOrDefault() ?? "";
+            world.NetDown = part == "rough";
+            if (part == "soloist") { RealSoloist(); return failed; }
+            if (part == "mine") { Mine(); return failed; }
+            if (part == "setup") Setup(); else Ready();
+            switch (part)
+            {
+                case "playing": Playing(); break;
+                case "finding": Finding(); break;
+                case "elsewhere": Elsewhere(); break;
+                case "troubles": Troubles(); break;
+                case "stage" or "sunrise" or "nightdrive": Look(part); break;
+                case "restart": Restart(); break;
+                case "rough": Rough(); break;
+                case "cost": Cost(); break;
+                case "asleep": Asleep(); break;
+            }
+        }
+        catch (Exception problem) { failed++; Console.WriteLine(problem); }
+        finally
+        {
+            term.Dispose();
+            if (!Windows) EndPlayer();
+            Thread.Sleep(300);
+            try { Directory.Delete(folder, true); } catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Console.WriteLine("left behind: " + folder); }
+        }
+        Console.WriteLine($"{args.FirstOrDefault()}: {passed} passed, {failed} failed, {world.Calls.Count} Web API calls");
+        return failed == 0 ? 0 : 1;
+    }
+
+    // Set up before, the window open and the first song playing.
+    void Ready()
+    {
+        var data = Path.Combine(folder, "data");
+        PutSoloist();
+        Directory.CreateDirectory(Path.Combine(data, "soloist"));
+        File.WriteAllText(Path.Combine(data, "soloist", "key"), "saved");
+        File.WriteAllText(Path.Combine(data, "settings.json"), $$"""{"ClientId":"0123456789abcdef0123456789abcdef","Look":"{{(args[0] is "sunrise" or "nightdrive" ? args[0] : "pandan")}}","PlayerReady":true}""");
+        File.WriteAllBytes(Path.Combine(data, "signin.bin"), Terminal.Lock("refresh"));
+        Open();
+        Ok(Until(() => term.Titles.Any(t => t.Contains("Nothing playing yet")), 10000), "the window opens");
+        Thread.Sleep(500);
+        if (args[0] != "rough") Key(LeftKey); // To up next.
+    }
+
+    void Setup()
+    {
+        world.Paired = false;
+        Open();
+        See("1 of 5", 5000);
+        if (term.App.HasExited) throw new InvalidOperationException("It does not start.");
+        Key(Enter); See("The page is open in your browser");
+        Ok(Until(() => Opened("https://developer.spotify.com/dashboard\n") && Opened("copy http://127.0.0.1:8888/callback\n")), "opens the page, with the redirect URI ready to paste");
+        Type("123"); Key(Enter);
+        See("this has 3");
+        Key("\x7f\x7f\x7f");
+        Type("0123456789abcdef0123456789abcdef"); See("Press Enter to sign in"); Shot("setup1"); Key(Enter);
+        See("2 of 5", 8000); See("Press Enter to get it", 5000); Shot("setup2");
+        world.Slow = 1200; Key(Enter, 300); See("Getting it from Spotify"); world.Slow = 60;
+        See("The download did not work", 5000); See("2 of 5");
+        Pack(); Key(Enter); See("3 of 5", 15000); Shot("setup3");
+        Ok(!Directory.Exists(Path.Combine(folder, "soloist", "new")), "nothing of the download stays behind");
+        Key(Enter, 300);
+        Ok(Until(() => term.Console.Contains("Enter your Spotify Soloist API key"), 5000), "asks for the key"); Ok(Until(() => Opened("https://developer.spotify.com/dashboard/soloist\n")), "opens the page for keys");
+        Type("secret"); Key(Enter);
+        See("4 of 5", 8000); See("Waiting for your phone", 5000);
+        Shot("setup4");
+        Key(Enter, 200);
+        See("4 of 5");
+        Key("k", 300); Ok(Until(() => term.Console.Split("Enter your Spotify Soloist API key").Length > 2, 5000), "K asks for the key again");
+        Type("secret"); Key(Enter); See("4 of 5", 8000); See("Waiting for your phone", 5000);
+        world.Pair();
+        See("Found it");
+        Key(Enter);
+        See("Pick a look"); See("A song goes here");
+        Key(RightKey, 300); See("One calm row"); Shot("pick");
+        Key(RightKey, 300); See("A van at night");
+        Key(LeftKey); Key(LeftKey, 300); See("Six players");
+        Key(Enter, 700);
+        Shot("opening");
+        See("UP NEXT", 9000);
+        See("Nothing playing yet"); Key(LeftKey);
+        See("PLAYLISTS 63", 4000);
+        Never("PLAYER", "when all is well");
+    }
+
+    // What the app says and what really plays have to be the same thing.
+    void Same(string when) => Ok(Until(() => world.Current != null && term.Has(world.Current.Title.Split(' ')[0]) && term.Titles[^1].Contains(world.Current.Title), 2500), $"shows {world.Current?.Title} {when}, title '{term.Titles[^1]}'");
+    // Every title once: no jumping back to a song that was passed.
+    void NoFlicker(int from, string when) { var seen = term.Titles.Skip(from).Select(t => t.TrimStart('▶', 'Ⅱ', ' ')).ToList(); var turns = seen.Where((t, i) => i == 0 || t != seen[i - 1]).ToList(); Ok(turns.Count == turns.Distinct().Count(), $"titles jump {when}: {string.Join(" / ", turns)}"); }
+
+    void Playing()
+    {
+        Key(RightKey, 200); See("Late night port"); See("Coffee first"); Shot("playlists");
+        Key(Enter); See("Slow Boat", 3000);
+        Key(Down); Key(Enter);
+        Ok(Until(() => world.Active == "juke" && world.Current == world.Songs[1] && world.Playing), "plays the second song of the list");
+        Same("after Enter"); See("PLAYING FROM Late night port");
+        Thread.Sleep(1800);
+        Ok(Until(() => term.ArtShown(3, 2, 22, 11) == 1), $"album art is whole ({term.ArtShown(3, 2, 22, 11):0.00}, {term.Images} images)");
+        Shot("stage");
+        var from = term.Titles.Count;
+        Key("n", 100); Ok(term.Has("Slow Boat"), "next shows at once"); Shot("stage-next"); Same("after next");
+        Thread.Sleep(1600); NoFlicker(from, "after one skip");
+        from = term.Titles.Count;
+        for (var i = 0; i < 5; i++) Key("n", 70);
+        Ok(Until(() => world.Current == world.Songs[7]), "five quick skips");
+        Same("after five skips"); Thread.Sleep(3500); Same("a while later"); NoFlicker(from, "after five skips");
+        Ok(Until(() => world.Position > 3500, 5000), "music goes on");
+        Key("b", 300); Ok(world.Current == world.Songs[7] && world.Position < 1500, "back starts the song again"); Shot("stage-back");
+        from = term.Titles.Count; Key("b", 100); Ok(Until(() => world.Current == world.Songs[6]), "back again goes to the one before"); Same("after back"); Thread.Sleep(1700); NoFlicker(from, "after back");
+        Ok(term.Has("雨の夜に帰る道"), "Japanese title is whole"); Shot("stage-cjk");
+        Key(" "); Ok(Until(() => !world.Playing, 500), "space pauses"); See("coffee break"); Shot("stage-paused");
+        string Clock() => term.All.Split('\n').First(l => l.Contains("SHUFFLE")); var shown = Clock(); Thread.Sleep(1300); Ok(Clock() == shown, "clock stands still");
+        Key(" "); Ok(Until(() => world.Playing, 500), "space plays");
+        var at = world.Position; Key(".", 200); Ok(world.Position > at + 14000, "forward 15 s"); Key(",", 200); Ok(world.Position < at + 5000, "back 15 s");
+        Key("+", 150); Ok(world.Volume == 70, "louder"); Key("-"); Key("-", 150); Ok(world.Volume == 50, "softer");
+        for (var i = 0; i < 6; i++) Key("-", 30);
+        Thread.Sleep(150); Ok(world.Volume == 0, "silent"); Shot("stage-mute"); for (var i = 0; i < 6; i++) Key("+", 30);
+        Key("s", 200); Ok(Until(() => world.Shuffle, 1000), "shuffle on"); Shot("stage-shuffle"); Key("s", 200); Ok(Until(() => !world.Shuffle, 1000), "shuffle off");
+        Key("r", 200); Ok(Until(() => world.Repeat == "context", 1000), "repeat"); Key("r", 200); Ok(Until(() => world.Repeat == "track", 1000), "repeat one"); See("REPEAT ONE"); Key("r", 200); Ok(Until(() => world.Repeat == "off", 1000), "repeat off");
+        See("Not liked"); Key("l", 250); Shot("stage-heart"); Ok(Until(() => world.Liked.Any(s => s.Uri == world.Current!.Uri)), "liked"); See("♥ Liked"); Thread.Sleep(1300);
+        Key("l", 250); Ok(Until(() => world.Liked.All(s => s.Uri != world.Current!.Uri)), "unliked"); See("Not liked");
+        world.SetPosition(world.Current!.Ms - 400); Key(" "); Key(" ");
+        Ok(Until(() => world.Current == world.Songs[7], 3000), "the song ends"); Same("when the next song comes by itself"); Thread.Sleep(500);
+        Ok(term.Has("ฝนตกที่บ้าน"), "Thai title with its marks");
+        Key(LeftKey, 300); Shot("stage-queue"); Key(Down); Key(Down); Key(Enter);
+        Ok(Until(() => world.Current == world.Songs[0] || world.Current == world.Songs[10 % 10]), "plays from up next"); Same("from up next");
+    }
+
+    void Finding()
+    {
+        world.Start(world.Mixes[0], 5, "juke"); Thread.Sleep(300);
+        Key("/", 100); Type("chi\u0309"); Key("\x7f", 30); Type("i"); Thread.Sleep(150); Shot("stage-search-wait");
+        See("Chỉ một ly nữa thôi"); Key(Enter);
+        Ok(Until(() => world.Current == world.Songs[3]), "search plays"); Same("from search"); See("PLAYING FROM Quán quen");
+        Key("/", 100); Type("ferry"); Key(Enter);
+        Ok(Until(() => world.Current == world.Songs[8]), "Enter before the results came"); Same("after a hasty Enter");
+        Key("/", 100); Type("zz\U0001f3b5zz"); See("zz\U0001f3b5"); See("Nothing found for zz"); Key(Esc, 200);
+        Key("/", 100); Type("chi"); See("Chỉ một ly nữa thôi"); Key(Enter); Ok(Until(() => world.Current == world.Songs[3]), "search plays again"); Thread.Sleep(300);
+        for (var i = 0; i < 3; i++) Key(LeftKey, 100); See("Pandan Rain"); Key(Down, 50); Key(Enter); Ok(Until(() => world.Current == world.Songs[0]), "plays a song that Spotify added by itself"); Same("after an added song");
+        for (var i = 0; i < 3; i++) Key(RightKey, 100); Key(Esc, 100);
+        Key(LeftKey, 400); See("LIKED 130"); See("Pandan Rain");
+        for (var i = 0; i < 8; i++) Key("\x1b[<65;60;28M", 40); See("Liked number 20"); for (var i = 0; i < 9; i++) Key("\x1b[<64;60;28M", 40); See("Pandan Rain");
+        Key("\x1b[F", 100); Ok(Until(() => { Key("\x1b[F", 50); return term.Has("Liked number 126"); }, 4000), "scrolls to the last liked song"); Shot("stage-liked");
+        Key("a", 150); Ok(Until(() => world.Hand.Count == 1), "queued"); Key("n"); Ok(Until(() => world.Current!.Title == "Liked number 126"), "the queue goes first"); Same("after the queue");
+        Key(LeftKey, 200); for (var i = 0; i < 4; i++) Key(Down, 30); Key(Enter, 300); See("Spotify keeps this list to itself"); Shot("stage-weekly"); Key(Enter);
+        Ok(Until(() => world.Context!.Name == "Discover Weekly"), "a list by Spotify plays"); Same("from a list by Spotify");
+        Key(Esc, 150); See("Coffee first"); Key(Up, 60); Key(Enter, 300); See("Long number 1 "); for (var i = 0; i < 20; i++) Key("\x1b[6~", 60);
+        Ok(Until(() => { Key("\x1b[F", 50); return term.Has("Long number 250"); }, 5000), "a long list is read to its end"); Key(Enter);
+        Ok(Until(() => world.Current!.Title == "Long number 250"), "plays the last of a long list");
+        Key(Esc, 100);
+    }
+
+    void Elsewhere()
+    {
+        world.Start(world.Mixes[0], 2, "juke"); Thread.Sleep(300);
+        Key(LeftKey, 400); See("My phone"); See("playing here"); Shot("stage-devices");
+        Key(Down); Key(Enter, 300); for (var i = 0; i < 12; i++) { if (term.Has("PAUSED")) break; Thread.Sleep(100); } Never("PAUSED", "while the music moves"); Shot("stage-moving"); Ok(Until(() => world.Active == "phone"), "moved to the phone"); See("Playing on My phone"); Thread.Sleep(1800);
+        Ok(world.Playing, "still playing"); Never("PLAYER", "while the phone plays");
+        Key("n", 200); Ok(Until(() => world.Current == world.Songs[3]), "next on the phone"); Same("on the phone");
+        Key(" "); Ok(Until(() => !world.Playing), "pause on the phone"); Key(" "); Ok(Until(() => world.Playing), "play on the phone");
+        Key("+"); Ok(Until(() => world.Volume == 70, 1500), "volume on the phone");
+        var calls = world.Calls.Count; var place = world.Position; for (var i = 0; i < 12; i++) Key(i < 9 ? "." : ",", 30); Thread.Sleep(900);
+        Ok(world.Calls.Count - calls < 5 && Math.Abs(world.Position - place - 90_000) < 4000, $"a held key seeks once ({world.Calls.Count - calls} calls, {world.Position - place} ms)");
+        Key("/", 100); Type("cold"); See("Cold Brew Sunrise"); Key(Enter); Ok(Until(() => world.Active == "phone" && world.Current == world.Songs[1]), "search plays on the phone"); for (var i = 0; i < 3; i++) Key(LeftKey, 100);
+        See("PLAYING FROM First Light", 4000); See("Pandan Rain", 4000); Key(Down, 50); Key(Enter); Ok(Until(() => world.Current == world.Songs[0] && world.Active == "phone"), "plays an added song on the phone"); Same("an added song on the phone"); Key(LeftKey, 300);
+        world.Start(world.Mixes[1], 1, "phone");
+        var clock = Stopwatch.StartNew(); Ok(Until(() => term.Titles[^1].Contains("Last Ferry Home"), 20000), "sees a change made on the phone within 20 s"); Console.WriteLine($"phone change seen after {clock.ElapsedMilliseconds} ms");
+        Key(Up, 60); Key(Enter); Ok(Until(() => world.Active == "juke"), "moved back here"); Thread.Sleep(1800); Same("back here");
+        world.GiveTo("phone"); Thread.Sleep(2500); Key("n", 100); Ok(Until(() => world.Current == world.Songs[3]), "taken over by the phone, next still works"); Same("after the phone took over");
+        world.GiveTo("juke"); Thread.Sleep(400);
+        world.NetDown = true; world.Tell(new { type = "playback_changed", status = "buffering" }); See("NO CONNECTION", 9000); world.NetDown = false; world.Tell(new { type = "playback_changed", status = "playing" });
+        Ok(Until(() => !term.Has("NO CONNECTION"), 9000), "comes back by itself");
+    }
+
+    void Troubles()
+    {
+        world.Start(world.Mixes[0], 0, "juke"); Thread.Sleep(1800); Same("again");
+        world.NetDown = true; Key("l", 400); See("NO CONNECTION", 5000); Never("technical break", "while the player still has sound"); Thread.Sleep(1000);
+        world.Tell(new { type = "playback_changed", status = "buffering" }); See("technical break", 3000); Thread.Sleep(900); Shot("stage-offline");
+        Key(" ", 200); Ok(!world.Playing, "space works without a connection");
+        var song = world.Current; Key("n", 60); Key("n", 300); Ok(world.Current == world.Songs[(world.Songs.IndexOf(song!) + 2) % 10], "next twice without a connection"); Never("technical break", "for a quick skip"); Key("s", 200); Ok(world.Shuffle, "shuffle without a connection"); Key("s", 100); Key(" ", 200); Ok(!world.Playing, "and pause again");
+        world.NetDown = false; Key(Enter); Ok(Until(() => !term.Has("NO CONNECTION")), "Enter tries again"); See("Back online"); Key(" ", 200); Ok(world.Playing, "and plays on");
+        var pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
+        Process.GetProcessById(pid).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); Thread.Sleep(900); Shot("stage-stopped");
+        Key(Enter, 300); Ok(Until(() => !term.Has("PLAYER STOPPED"), 6000), "Enter starts the player again"); Thread.Sleep(1200);
+        Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "space picks the song up here"); Same("picked up");
+        pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid"))); Process.GetProcessById(pid).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); Pack();
+        Key(Enter); See("PLAYER MISSING", 5000); Key(Enter); Ok(Until(() => !term.Has("PLAYER MISSING") && !term.Has("GETTING THE PLAYER") && !term.Has("PLAYER STOPPED"), 15000), "Enter gets a player that is gone"); Thread.Sleep(1200);
+        Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "and it plays");
+        world.Quota = true; Key("/", 60); Type("rain"); See("SPOTIFY LIMIT"); Key(Esc, 100); Key(" ", 200); Ok(!world.Playing, "the player does not care about the limit"); Key(" ", 100); world.Quota = false;
+    }
+
+    void Look(string look)
+    {
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(2500);
+        Shot(look); Same("in " + look);
+        Key("n", 350); Shot(look + "-next1"); Thread.Sleep(350); Shot(look + "-next2"); Same("next in " + look); Thread.Sleep(1500);
+        world.Start(world.Mixes[0], 1, "juke", true, 88_000); Thread.Sleep(900); Shot(look + "-half");
+        Key("b", 100); Key("b", 400); Shot(look + "-back"); Thread.Sleep(1600);
+        Key(" ", 900); Shot(look + "-paused"); Key(" ", 300);
+        Key("s", 400); Shot(look + "-shuffle"); Key("s", 1000);
+        Key("l", 350); Shot(look + "-heart"); Key("l", 700); Shot(look + "-unheart"); Thread.Sleep(900);
+        Key("m", 800); See("Crew hidden"); Shot(look + "-quiet"); Key("m", 900); See("Crew is back");
+        world.Slow = 1500; Key("/", 60); Type("a"); Thread.Sleep(900); Shot(look + "-search"); world.Slow = 60; Thread.Sleep(1200); Key(Esc, 100);
+        Key(RightKey, 700); Shot(look + "-devices"); Key(LeftKey); Key(LeftKey); Key(LeftKey, 500); Shot(look + "-playlists");
+        Key("?", 200); See("All keys"); Shot(look + "-help"); var song = world.Current; Key("n", 200); Never("All keys", "after a key"); Ok(world.Current == song, "closing the help does nothing else");
+        world.NetDown = true; world.Tell(new { type = "playback_changed", status = "buffering" }); Key("b", 100); Key("l", 2500); Ok(Until(() => term.All.Contains("no connection", StringComparison.OrdinalIgnoreCase)), "says there is no connection"); Shot(look + "-offline"); world.NetDown = false; Key(Enter, 900); world.Tell(new { type = "playback_changed", status = "playing" });
+        Ok(Until(() => !term.All.Contains("no connection", StringComparison.OrdinalIgnoreCase)), "back online"); Thread.Sleep(900);
+        term.Resize(52, 9); Thread.Sleep(700); See("Space pause"); Shot(look + "-mini");
+        term.Resize(120, 30); Thread.Sleep(700); Same(look + " at 120 x 30"); Ok(Until(() => term.All.Contains("all keys", StringComparison.OrdinalIgnoreCase)), "still offers all keys"); Shot(look + "-small");
+        term.Resize(96, 30); Thread.Sleep(700); Ok(Until(() => term.All.Contains("all keys", StringComparison.OrdinalIgnoreCase)), "still offers all keys"); Shot(look + "-narrow");
+        term.Resize(150, 45); Thread.Sleep(700); Same(look + " at 150 x 45"); Shot(look + "-big");
+        term.Resize(124, 36); Thread.Sleep(700);
+        if (look == "nightdrive") for (var i = 0; i < 4; i++) { world.Start(world.Mixes[0], new[] { 0, 1, 2, 4 }[i], "juke", true, 30_000); Thread.Sleep(2600); Shot("nightdrive-place" + i); }
+        var at = look == "stage" ? (77, 13) : look == "sunrise" ? (45, 11) : (0, 0);
+        if (at.Item1 > 0) { Click(at.Item1, at.Item2, 2); See("the others"); Thread.Sleep(600); Shot(look + "-solo"); Key(RightKey, 300); Key(Esc, 200); Never("the others", "after Esc"); }
+        var (x, y) = look == "stage" ? (33 + 44, 18) : look == "sunrise" ? (62, 14) : (57, 15);
+        Click(x, y); Thread.Sleep(200); Ok(Math.Abs(world.Position / (double)world.Current!.Ms - 0.5) < 0.05, $"a click on the bar seeks ({world.Position / (double)world.Current.Ms:0.00})");
+        string Shown() => term.Has("@juke >") ? "stage" : term.Has("Volume ") ? "sunrise" : "nightdrive";
+        string[] looks = ["stage", "sunrise", "nightdrive"];
+        for (var i = 1; i < 4; i++) { Key("t", 700); var next = looks[(Array.IndexOf(looks, look) + i) % 3]; Ok(Shown() == next, "T goes to " + next); }
+        Same("after trying all looks");
+    }
+
+    void Restart()
+    {
+        world.Start(world.Mixes[0], 4, "juke", true, 70_000); Thread.Sleep(600);
+        var pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
+        Key("+", 100); Key("+", 200); Ok(world.Volume == 80, "louder");
+        Key("q"); Ok(Until(() => term.App.HasExited), "Q closes it"); Ok(!world.Playing, "and stops the music first");
+        Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }), "the player goes with it");
+        world.DropLines(); world.GiveTo(null); world.Current = null; world.Playing = false;
+        var secret = Path.Combine(folder, "data", "signin.bin"); Ok(OperatingSystem.IsWindows() ? !File.ReadAllText(secret).Contains("refresh") : File.GetUnixFileMode(secret) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), "the sign-in is not readable for others");
+        term.Dispose(); Open();
+        See("UP NEXT", 9000); Ok(File.ReadAllText(Path.Combine(folder, "data", "soloist", "volume")) == "80", "as loud as it was");
+        world.Volume = 30; world.Tell(new { type = "volume_changed", volume = 30 }); See("■ 30");
+        See("No Merge on Friday"); See("PAUSED IN Late night port"); See("1:1");
+        Thread.Sleep(1200); Key("-"); Ok(Until(() => world.Volume == 20), "volume before anything plays"); Key(" "); Ok(Until(() => world.Current == world.Songs[4] && world.Context!.Name == "Late night port" && world.Position > 65_000, 5000), "goes on where it stopped"); Same("after a restart"); Never("SIGNED OUT", "with the sign-in that was saved last");
+        pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid"))); term.App.Kill(); if (!Windows) { Ok(Until(() => term.App.HasExited), "killed"); term.Dispose(); Open(); } Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }, 8000), "the player ends when the window is closed");
+        if (Windows) return;
+        See("UP NEXT", 9000); Thread.Sleep(1200); pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
+        Pty.Hangup(term.App.Id); Ok(Until(() => term.App.HasExited), "juke ends with its window"); Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }), "and the player with it");
+    }
+
+    // Started without a connection, then a limit, then signed out by Spotify.
+    void Rough()
+    {
+        See("NO CONNECTION", 9000);
+        See("Waiting for Spotify"); Key(RightKey, 200); See("Waiting for Spotify");
+        var knocks = world.Knocks; Thread.Sleep(4000); Ok(world.Knocks - knocks < 8, $"asks rarely without a connection ({world.Knocks - knocks} in 4 s)");
+        world.NetDown = false; See("Back online", 8000); See("LIKED 130", 9000); See("PLAYLISTS 63", 9000); See("Pandan Rain");
+        world.NetDown = true; Key(LeftKey, 200); Key(Enter, 300); See("NO CONNECTION"); Never("keeps this list to itself", "when only the connection is gone");
+        world.NetDown = false; See("Pandan Rain", 14000); See("Coc and the Puddles");
+        world.Start(world.Mixes[0], 1, "juke"); Same("after a bad start"); Ok(Until(() => term.Images > 0), "with its cover");
+        (world.Quota, world.Wait) = (true, 7); Key(Esc, 100); Key(Down, 50); Key(Enter, 300); See("SPOTIFY LIMIT"); See("Waiting for Spotify");
+        knocks = world.Knocks; Thread.Sleep(3000); Ok(world.Knocks - knocks < 3, $"stops asking at the limit ({world.Knocks - knocks} in 3 s)"); world.Quota = false;
+        See("Last Ferry Home", 12000); Never("SPOTIFY LIMIT", "after the wait");
+        (world.Pass, world.SignInDead) = ("another", true); Key("l", 100); See("SIGNED OUT"); Ok(world.Playing, "the music goes on, signed out"); Key("n", 300); Same("skipping while signed out");
+        knocks = world.Knocks; Thread.Sleep(2500); Ok(world.Knocks - knocks < 3, $"does not ask while signed out ({world.Knocks - knocks})");
+        Key(Enter, 200); See("Signed in", 8000); Ok(Until(() => !term.Has("SIGNED OUT")), "signed in again"); Key("l", 300); Ok(Until(() => world.Liked.Any(s => s.Uri == world.Current!.Uri)), "and likes work");
+        world.SignInDead = false; world.Pass = "third"; Key("n", 300); Same("a song later"); Key("l", 300); Ok(Until(() => world.Liked.Any(s => s.Uri == world.Current!.Uri)), "a sign-in that ran out is renewed"); Never("SIGNED OUT", "after renewing");
+        world.Pass = "fourth"; world.TokenDown = true; Key("n", 1200); See("NO CONNECTION", 6000); Never("SIGNED OUT", "when only the sign-in server is ill"); Ok(world.Playing, "the music does not mind"); world.TokenDown = false; Ok(Until(() => !term.Has("NO CONNECTION"), 9000), "and that passes");
+        world.Busy = 1; Key(Esc, 100); Key("\x1b[H", 40); Key(Down, 40); Key(Down, 40); Key(Enter, 100); See("Porch Light", 6000); Never("SPOTIFY LIMIT", "for a short wait");
+    }
+
+    // Not in run.sh by itself: gets the real Soloist from Spotify, as far as it goes without a key.
+    void RealSoloist()
+    {
+        Environment.SetEnvironmentVariable("JUKE_SOLOIST_FROM", null);
+        Open(); See("1 of 5", 5000); Type("0123456789abcdef0123456789abcdef"); Key(Enter); See("Press Enter to get it", 8000); Key(Enter);
+        See("3 of 5", 60_000); See("Press Enter to make the key", 10_000);
+        Thread.Sleep(500); var players = Process.GetProcessesByName("soloist").Select(p => p.Id).ToHashSet(); var starts = 0; for (var i = 0; i < 80; i++) { starts += Process.GetProcessesByName("soloist").Count(p => players.Add(p.Id)); Thread.Sleep(100); }
+        Ok(starts == 0, $"does not start again and again without a key ({starts})");
+        Key(Enter, 300); Ok(Until(() => term.Console.Contains("API key", StringComparison.OrdinalIgnoreCase), 5000), "Soloist asks for its key"); Thread.Sleep(500);
+        Console.WriteLine(string.Join('\n', System.Text.RegularExpressions.Regex.Replace(term.Console, "\x1b\\[[0-9;?]*[A-Za-z]", "").Split('\n').Where(l => l.Trim() != "").TakeLast(6)));
+        Key("\x03", 1500); Ok(!term.App.HasExited, "Ctrl+C at the key does not take juke along");
+        Console.WriteLine(term.App.HasExited ? "juke is gone" : term.All);
+    }
+
+    // Not in run.sh: the real thing with the real sign-in, without playing anything. Says what happens, not what is in the lists.
+    void Mine()
+    {
+        foreach (var name in new[] { "JUKE_DATA", "JUKE_SOLOIST", "JUKE_API", "JUKE_ACCOUNTS", "JUKE_OPEN" }) Environment.SetEnvironmentVariable(name, null);
+        var (clock, port, last) = (Stopwatch.StartNew(), Path.GetFullPath(Path.Combine(app, "..", "..", "data", "soloist", "ws.port")), "");
+        File.Delete(port);
+        Open();
+        void Note(string what) => Console.WriteLine($"{clock.ElapsedMilliseconds,6} ms  {what}");
+        _ = Task.Run(async () =>
+        {
+            while (!File.Exists(port)) await Task.Delay(20);
+            Note("ws.port is there");
+            await Task.Delay(50);
+            using var line = new System.Net.WebSockets.ClientWebSocket();
+            await line.ConnectAsync(new Uri("ws://127.0.0.1:" + File.ReadAllText(port).Trim()), default);
+            var (buffer, all) = (new byte[1 << 20], new MemoryStream());
+            while (true)
+            {
+                var got = await line.ReceiveAsync(buffer, default);
+                all.Write(buffer, 0, got.Count);
+                if (!got.EndOfMessage) continue;
+                var e = System.Text.Json.JsonDocument.Parse(all.ToArray()).RootElement; all.SetLength(0);
+                Note("Soloist: " + string.Join(", ", e.EnumerateObject().Select(f => f.Name is "type" or "status" or "is_active" or "logged_in" or "volume" or "position" or "options" or "command" or "success" ? $"{f.Name}={f.Value.GetRawText()}" : f.Name is "upcoming" or "previous" ? $"{f.Name}[{f.Value.GetArrayLength()}]" : f.Name)));
+            }
+        });
+        while (clock.ElapsedMilliseconds < 14_000)
+        {
+            var words = string.Join(" ", new[] { "PLAYER NOT PAIRED", "PLAYER STOPPED", "PLAYER HAS NO KEY", "NO CONNECTION", "SIGNED OUT", "SPOTIFY LIMIT", "WRONG CLIENT ID", "PLAYING FROM", "PAUSED IN", "UP NEXT", "Nothing playing yet" }.Where(term.Has));
+            if (words != last) Note("screen: " + (last = words));
+            Thread.Sleep(50);
+        }
+        foreach (var name in new[] { "juke", "soloist" }) foreach (var p in Process.GetProcessesByName(name)) Note($"{name}: working set {p.WorkingSet64 / 1048576} MB, private {p.PrivateMemorySize64 / 1048576} MB, {p.TotalProcessorTime.TotalMilliseconds:0} ms cpu so far");
+        for (var i = 0; i < 3; i++) Key(RightKey, 100); Thread.Sleep(2000);
+        if (args.Length > 1) Key(args[1], 700);
+        foreach (var row in term.All.Split('\n').Where(l => l.Contains("VOL ") || l.Contains("SHUFFLE"))) Note("row: " + System.Text.RegularExpressions.Regex.Replace(row, "[ ■]+", " ").Trim());
+        foreach (var row in term.All.Split('\n').SkipWhile(l => !l.Contains("UP NEXT")).Skip(1).Take(8)) Note("devices: " + string.Join("", row.Skip(30)).Trim().Replace("▀", ""));
+        Note("album art " + term.ArtShown(3, 2, 22, 11));
+        Key("q"); Ok(Until(() => term.App.HasExited, 4000), "Q closes it"); Note("closed");
+        Thread.Sleep(500); Note("soloist left: " + Process.GetProcessesByName("soloist").Length);
+    }
+
+    void Cost()
+    {
+        world.Start(world.Mixes[0], 0, "juke"); Thread.Sleep(3000);
+        void Measure(string what, int seconds)
+        {
+            term.App.Refresh();
+            var (cpu, bytes, clock) = (term.App.TotalProcessorTime, term.Received, Stopwatch.StartNew());
+            Thread.Sleep(seconds * 1000);
+            term.App.Refresh();
+            Console.WriteLine($"{what,-22} cpu {(term.App.TotalProcessorTime - cpu).TotalMilliseconds / clock.ElapsedMilliseconds * 100,5:0.0}% of one core, working set {term.App.WorkingSet64 / 1048576} MB, private {term.App.PrivateMemorySize64 / 1048576} MB, {(term.Received - bytes) / 1024 / seconds} KB/s to the terminal");
+        }
+        foreach (var look in new[] { "stage", "sunrise", "nightdrive" }) { Measure(look + ", playing", 8); Key(" ", 2500); Measure(look + ", paused", 5); Key(" ", 200); Key("m", 2500); Measure(look + ", crew hidden", 5); Key("m"); Key("t", 2500); }
+    }
+
+    void Asleep()
+    {
+        world.Start(world.Mixes[0], 0, "juke"); Thread.Sleep(3000);
+        Key(" ", 1000); Thread.Sleep(302_000); See("dozed off"); Shot("asleep");
+        var (cpu, clock) = (term.App.TotalProcessorTime, Stopwatch.StartNew());
+        Thread.Sleep(20_000); term.App.Refresh();
+        Console.WriteLine($"asleep: cpu {(term.App.TotalProcessorTime - cpu).TotalMilliseconds / clock.ElapsedMilliseconds * 100:0.0}% of one core, {term.App.WorkingSet64 / 1048576} MB, {world.Calls.Count} calls");
+        Key(" ", 300); Ok(world.Playing, "space wakes them"); Shot("awake");
+    }
+}

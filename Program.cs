@@ -1,0 +1,63 @@
+using System.Diagnostics;
+using Juke;
+
+switch (args.FirstOrDefault())
+{
+    case null: return Mac.On ? Here((124, 36, false)) : Start("124,36", 124, 36);
+    case "mini": return Mac.On ? Here((52, 9, true)) : Start("52,9", 0, 0);
+    case "here": return Here();
+    case "signout":
+        using (var only = TakeTurn())
+        {
+            if (only == null) return Busy();
+            Store.ForgetToken();
+            var settings = Store.Load();
+            (settings.ClientId, settings.PlayerReady, settings.LastTrack) = ("", false, null);
+            Store.Save(settings);
+            if (Directory.Exists(Soloist.Folder)) Directory.Delete(Soloist.Folder, true);
+        }
+        Console.WriteLine("Signed out. The Spotify sign-in, the Soloist key and its pairing are gone from this computer.\nTo take back the permission too: https://www.spotify.com/account/apps");
+        return 0;
+    default:
+        Console.WriteLine(Mac.On ? """
+            juke            open in this terminal, made large enough
+            juke here       the same, without changing its size
+            juke mini       small, for a corner of the screen
+            juke signout    forget the Spotify account
+            """ : """
+            juke            open the window
+            juke here       run in this terminal
+            juke mini       a small window, for a corner of the screen
+            juke signout    forget the Spotify account
+            """);
+        return args[0] is "help" or "--help" ? 0 : 1;
+}
+
+// In this terminal if there is room, otherwise in a window of its own.
+static int Start(string size, int width, int height)
+{
+    using (var only = TakeTurn()) if (only == null) return Busy();
+    if (width > 0 && Console.WindowWidth >= width && Console.WindowHeight >= height) return Here();
+    var start = new ProcessStartInfo("wt.exe") { UseShellExecute = true };
+    foreach (var arg in new[] { "-w", "new", "--size", size, "new-tab", "--title", "juke", Environment.ProcessPath!, "here" }) start.ArgumentList.Add(arg);
+    try { Process.Start(start)?.Dispose(); return 0; }
+    catch (System.ComponentModel.Win32Exception) { return Here(); }
+}
+
+static int Here((int, int, bool)? wish = null)
+{
+    using var only = TakeTurn();
+    if (only == null) return Busy();
+    new App { Wish = wish }.Run();
+    return 0;
+}
+
+static int Busy() { Console.WriteLine("juke is already open."); return 1; }
+
+// Two of them would fight over one player.
+static FileStream? TakeTurn()
+{
+    Directory.CreateDirectory(Store.Folder);
+    try { return new FileStream(Path.Combine(Store.Folder, "open.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+    catch (IOException) { return null; }
+}

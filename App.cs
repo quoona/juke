@@ -1,0 +1,336 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+namespace Juke;
+
+// The window: what it knows, its clock and its loop. What keys do is in Keys.cs, talking to Spotify is in Remote.cs.
+public partial class App
+{
+    enum Scene { Login, Player, Pick, Open, Main }
+
+    record Row(string Left, string Mid, string Right, string Command, Action Go, Track? Track = null, bool Live = false);
+    record Bad(string What, string Help);
+    record struct Carry(int From, int To, double At);
+
+    readonly Screen screen = new();
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly ConcurrentQueue<Action> posts = new();
+    readonly AutoResetEvent wake = new(false);
+    readonly Settings settings = Store.Load();
+    Music music = new();
+    // Only for the choice of a look: with nothing playing there would be little to see.
+    readonly Music sample = new() { Track = new("", "A song goes here", "The artist", "The album", "", 200_000, ""), ContextName = "one of your playlists" };
+    readonly Spotify spotify = new();
+    readonly Soloist soloist;
+    readonly int guide = Random.Shared.Next(6); // Picked anew for each opening, it walks you in.
+
+    Theme theme;
+    Scene scene;
+    double now, sceneStart, loaded, loadedAt = Never;
+    bool quit, moving; // moving: the page itself slides, so no album art for now.
+    string title = "";
+
+    // The list.
+    static readonly string[] Tabs = ["Up next", "Playlists", "Liked", "Search", "Devices"];
+    int tab = 1, row, listRoom = 10;
+    readonly List<Playlist> playlists = [];
+    int playlistTotal = -1;
+    bool playlistsLoading;
+    Playlist? opened;
+    int openedRow;
+    Shelf shelf = new();
+    readonly Shelf likes = new();
+    string query = "", found = "";
+    List<Track>? results;
+    double searchAt = double.MaxValue;
+    bool typing, eager;
+    List<Device> devices = [];
+
+    // The small acts.
+    double changed = Never, stopped, swapAt = Never, arrived = Never, mixAt = Never, heartAt = Never, hushAt = Never, woke = Never, offAt = Never, noticeAt = Never, soloAt;
+    bool wasOut, wentBack, rewind, heartUp, help;
+    double oldAt, shown, road;
+    int thrower, solo = -1;
+    Track? before;
+    Carry? carry;
+    string notice = "", setupNote = "", clientId = "";
+    bool dashboardOpen;
+
+    public App()
+    {
+        soloist = new Soloist(Post);
+        theme = Array.Find(Theme.All, t => t.Name == settings.Look) ?? Theme.Pandan;
+        spotify.ClientId = clientId = settings.ClientId;
+        if (settings.LastTrack != null) (music.Track, music.ContextUri, music.ContextName, music.Position) = (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition);
+        soloist.Volume = music.Volume = settings.Volume;
+        shown = music.Share;
+    }
+
+    // ---- state in words
+
+    bool Roomy => W >= 96 && H >= 30;
+    bool Crew => settings.Crew && W >= 110 && H >= (Night ? 36 : 33);
+    bool PlayerDown => elsewhere == null && soloist.Health is not (Health.Starting or Health.Ready);
+    // No connection only stops the show when it stops the sound.
+    bool Offline => scene == Scene.Main && (PlayerDown || netDown && (!soloist.Here || waitingSince != Never && now - waitingSince > 1500));
+    bool Still => !music.Playing || Offline;
+    bool Asleep => !music.Playing && !Offline && now - stopped > Doze;
+    bool Looking => tab == 3 && query.Trim() != "" && results == null;
+    bool SignedOut => !spotify.SignedIn;
+    int NoticeWidth => now - noticeAt < 2500 ? Screen.Width(notice) : 0;
+    string DeviceWords => elsewhere?.Name ?? "this " + Store.Computer;
+    string FromName => music.ContextName != "" ? music.ContextName : music.Track.Album != "" ? music.Track.Album : "Spotify";
+    bool IsCurrent(Device d) => elsewhere != null ? d.Id == elsewhere.Id : d.Name == Soloist.DeviceName && soloist.Here;
+
+    void Say(string words) => (notice, noticeAt) = (words, now);
+
+    // What the top line says when something is wrong, and the one key that helps.
+    Bad? Trouble()
+    {
+        if (PlayerDown && soloist.Fetching is { } share) return new("GETTING THE PLAYER", $"from Spotify, {share} %");
+        if (PlayerDown) switch (soloist.Health)
+        {
+            case Health.Missing: return new("PLAYER MISSING", "Enter gets it from Spotify");
+            case Health.NoKey: return new("PLAYER HAS NO KEY", "K to paste your Soloist key");
+            case Health.Unpaired: return new("PLAYER NOT PAIRED", "on your phone, in Spotify, pick the device juke");
+            case Health.Expired: return new("PLAYER TOO OLD", "Enter gets the new one from Spotify");
+            default: return new("PLAYER STOPPED", "Enter starts it again");
+        }
+        if (netDown) return new("NO CONNECTION", asking ? "trying now" : $"next try in {Math.Max(1, (int)Math.Ceiling((tryAt - now) / 1000))} s, Enter now");
+        if (signingIn != null) return new("SIGNED OUT", "sign in in your browser");
+        if (wrongKey) return new("WRONG CLIENT ID", "Enter to type it again");
+        if (SignedOut) return new("SIGNED OUT", "Enter opens the browser");
+        return spotify.BlockedUntil is { } until ? new("SPOTIFY LIMIT", $"lists and search are back at {until:HH:mm}") : null;
+    }
+
+    // ---- the loop
+
+    void Post(Action act) { posts.Enqueue(act); wake.Set(); }
+
+    public void Run()
+    {
+        Listen();
+        scene = !spotify.SignedIn ? Scene.Login : !settings.PlayerReady ? Scene.Player : settings.Look == "" ? Scene.Pick : Scene.Open;
+        soloist.KeepTrying = scene is Scene.Login or Scene.Player;
+        sample.Position = 60_000;
+        sample.Play(true);
+        _ = Task.Run(soloist.RunAsync);
+        if (scene is Scene.Open or Scene.Pick) FirstLoad();
+        // macOS gives the media keys only to apps with a window.
+        using var media = Store.Pretend || Mac.On ? null : new MediaKeys(key => Post(() => OnMedia(key)));
+        using var hangup = Mac.On ? PosixSignalRegistration.Create(PosixSignal.SIGHUP, End) : null;
+        using var term = Mac.On ? PosixSignalRegistration.Create(PosixSignal.SIGTERM, End) : null;
+        // Ctrl+C while Soloist asks for its key is meant for Soloist.
+        using var interrupt = Mac.On ? PosixSignalRegistration.Create(PosixSignal.SIGINT, signal => signal.Cancel = true) : null;
+        (Mac.Arrived, Mac.Hung) = (() => wake.Set(), () => Post(() => quit = true));
+        Screen.Open();
+        if (Wish is { } wish) Screen.Wish(wish.W, wish.H, wish.Exactly);
+        try
+        {
+            while (!quit)
+            {
+                now = clock.Elapsed.TotalMilliseconds;
+                while (posts.TryDequeue(out var act)) act();
+                while (!quit && (held ?? Screen.Next()) is { } input)
+                {
+                    held = null;
+                    if (!input.IsKey) OnMouse(input);
+                    else if (Screen.Key() is { } pressed) OnKey(pressed);
+                }
+                var real = music;
+                if (scene == Scene.Pick && !music.Playing) music = sample;
+                Advance();
+                Draw();
+                music = real;
+                Wait(Pace());
+            }
+        }
+        finally
+        {
+            Remember();
+            soloist.Close();
+            Screen.Close();
+        }
+
+        // The terminal is closing: the player must not go on without a window.
+        void End(PosixSignalContext signal) { signal.Cancel = true; Post(() => quit = true); }
+    }
+
+    public (int W, int H, bool Exactly)? Wish;
+
+    Screen.Input? held;
+
+    // Sleeps until the next picture is due, a key is pressed or news comes in.
+    void Wait(int length)
+    {
+        var until = clock.ElapsedMilliseconds + length;
+        while (posts.IsEmpty && until - clock.ElapsedMilliseconds is > 0 and var left)
+        {
+            if (Mac.On) { if ((held = Screen.Next()) != null) return; wake.WaitOne((int)left); continue; }
+            if (WaitForMultipleObjects(2, [Screen.InputHandle, wake.SafeWaitHandle.DangerousGetHandle()], false, (int)left) == 0 && (held = Screen.Next()) != null) return;
+        }
+    }
+
+    [DllImport("kernel32.dll")] static extern int WaitForMultipleObjects(int count, nint[] handles, bool all, int milliseconds);
+
+    // Only as many pictures as there is to see.
+    int Pace()
+    {
+        var latest = Math.Max(Math.Max(Math.Max(swapAt, arrived), Math.Max(changed, stopped)), Math.Max(Math.Max(heartAt, mixAt), Math.Max(woke, offAt)));
+        if (scene == Scene.Open || solo >= 0 || carry != null || Looking || now - latest < 1600 || Math.Abs(music.Share - shown) > 0.004) return 33;
+        if (typing || scene is Scene.Login or Scene.Player) return 100;
+        if (!Roomy || !Crew) return music.Playing ? 200 : 400;
+        return Offline ? 80 : music.Playing ? Night ? 90 : 75 : Asleep ? 350 : 200;
+    }
+
+    double last;
+
+    void Advance()
+    {
+        var step = Math.Clamp(now - last, 0, 200);
+        last = now;
+        moving = false;
+        if (scene == Scene.Open) AdvanceOpening(step);
+        if (scene is Scene.Main or Scene.Pick)
+        {
+            Keep();
+            if (!Still) road += step * 0.011;
+        }
+        if (Offline != wasOffline)
+        {
+            wasOffline = Offline;
+            if (wasOffline) offAt = now;
+            else if (scene == Scene.Main) woke = changed = now;
+        }
+        // The van and the sun glide to where the song is, so going back is something to see.
+        var gap = music.Share - shown;
+        if (Math.Abs(gap) < 0.004) shown += gap;
+        else
+        {
+            shown += gap * (1 - Math.Exp(-step / (gap < 0 ? 330 : 150)));
+            if (gap < 0) road -= step * 0.03;
+        }
+        if (carry is { } way && now - way.At > Move) carry = null;
+    }
+
+    bool wasOffline;
+
+    // As fast as Spotify answers, but the opening gets its two seconds, and after eight it goes on without waiting.
+    void AdvanceOpening(double step)
+    {
+        if (loadedAt != Never) return;
+        var ready = 1 + (soloist.Health is Health.Starting ? 0 : 1) + (playlistsLoading ? 0 : 1) + (firstLook ? 1 : 0);
+        var goal = now - sceneStart > 8000 ? 1 : Math.Min((now - sceneStart) / 2150, ready / 4.0 + 0.001);
+        loaded = Math.Min(1, loaded + Math.Clamp(goal - loaded, 0, step / 700));
+        if (loaded >= 1) loadedAt = now;
+    }
+
+    void Go(Scene next) => (scene, sceneStart) = (next, now);
+
+    void Draw()
+    {
+        screen.Begin(theme.Bg);
+        spots.Clear();
+        crewSpots.Clear();
+        if (scene is Scene.Login or Scene.Player) DrawSetup();
+        else if (!Roomy) { if (scene == Scene.Open) Go(Scene.Main); DrawMini(); }
+        else if (scene == Scene.Open) DrawOpening();
+        else if (scene == Scene.Pick) DrawPick();
+        else { DrawMain(); if (solo >= 0) DrawSolo(); else if (help) DrawHelp(); }
+        screen.Flush();
+        var words = scene != Scene.Main ? "juke" : $"{(PlayerDown ? "Player stopped - " : netDown ? "No connection - " : music.Playing ? "▶ " : "Ⅱ ")}{music.Track.Title} - {music.Track.Artist}";
+        if (words != title) Screen.Title(title = words);
+    }
+
+    void DrawMain()
+    {
+        if (Night) DrawTrip(); else if (theme == Theme.Pandan) DrawPandan(); else DrawSunrise();
+        HeartAct();
+    }
+
+    // The next start picks up here.
+    void Remember()
+    {
+        if (music.Track != Track.None) (settings.LastTrack, settings.LastContext, settings.LastContextName, settings.LastPosition) = (music.Track, music.ContextUri, music.ContextName, music.Position);
+        if (elsewhere == null) soloist.Volume = settings.Volume = music.Volume;
+        try { Store.Save(settings); } catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { }
+    }
+
+    // ---- album art
+
+    string coverUrl = "";
+    byte[]? coverFile;
+    (string Url, int Cells, int Bg) coverKey;
+    byte[]? coverCode;
+    readonly Dictionary<string, int> tones = [];
+
+    // The colour of its cover. Without one, each album gets its own.
+    int ToneOf(Track track) => track.CoverUrl == "" ? track.Tone : tones.GetValueOrDefault(track.CoverUrl, Cover.Plain);
+
+    byte[]? CoverFor(int cells)
+    {
+        var url = music.Track.CoverUrl;
+        if (url != coverUrl)
+        {
+            (coverUrl, coverFile) = (url, null);
+            if (url != "") Ask(() => spotify.Download(url), file => { if (coverUrl == url) coverFile = file; }, _ => tones.TryAdd(url, music.Track.Tone));
+        }
+        // The sleeve lies on the panel in the night drive, on the bare window in the others.
+        var key = (url, cells, Night ? Paper : theme.Bg);
+        if (coverFile != null && key != coverKey)
+        {
+            (coverKey, coverCode) = (key, null);
+            var file = coverFile;
+            Ask(() => Task.Run(() => Cover.Encode(file, cells, key.Item3)), done => { tones[url] = done.Tone; if (coverKey == key) coverCode = done.Code.Length > 0 ? done.Code : null; }, _ => { });
+        }
+        return key == coverKey ? coverCode : null;
+    }
+
+    // ---- the rows of the open tab: what each says and what Enter does
+
+    string CountOf(int i) => i switch
+    {
+        1 when playlistTotal >= 0 => $" {playlistTotal}", 2 when likes.Total >= 0 => $" {likes.Total}", 4 when devices.Count > 0 => $" {devices.Count}", _ => ""
+    };
+
+    int RowCount => tab switch
+    {
+        0 => music.Queue.Count, 1 => opened == null ? playlists.Count : shelf.Closed ? 1 : shelf.Tracks.Count, 2 => likes.Tracks.Count, 3 => query.Trim() == "" ? 0 : results?.Count ?? 0, _ => devices.Count
+    };
+
+    Row RowAt(int i)
+    {
+        switch (tab)
+        {
+            case 0:
+                var next = music.Queue[i];
+                return Song(next.Track, () => PlayQueued(i)) with { Right = (next.ByHand ? "queued " : "") + Clock(next.Track.Ms), Live = false };
+            case 1 when opened == null:
+                var list = playlists[i];
+                return new Row(list.Name, music.ContextUri == list.Uri ? "playing" : "", list.BySpotify ? "by Spotify" : $"{list.Count} songs", "/open " + list.Name, () => OpenList(list), null, music.ContextUri == list.Uri);
+            case 1 when shelf.Closed:
+                return new Row("Play it from the start", "Spotify keeps this list to itself", "", "/play " + opened!.Name, () => PlayList(opened));
+            case 1:
+                return Song(shelf.Tracks[i], () => PlaySong(shelf.Tracks[i], opened!.Uri, opened.Name));
+            case 2:
+                return Song(likes.Tracks[i], () => PlaySong(likes.Tracks[i], "", "Liked songs", likes.Tracks.Skip(i).Take(100)));
+            case 3:
+                return Song(results![i], () => PlaySong(results[i], results[i].AlbumUri, results[i].Album));
+            default:
+                var device = devices[i];
+                var at = carry is { } way ? i == way.To ? "moving here" : "" : IsCurrent(device) ? "playing here" : "";
+                return new Row(device.Name == Soloist.DeviceName ? "This " + Store.Computer : device.Name, device.Name == Soloist.DeviceName ? "juke" : device.Kind, at, "/device " + device.Name, () => MoveTo(i), null, IsCurrent(device));
+        }
+        Row Song(Track t, Action go) => new(t.Title, t.Artist, Clock(t.Ms), "/play " + t.Title, go, t, t.Uri == music.Track.Uri);
+    }
+
+    string LoadingWords => CanAsk && spotify.BlockedUntil == null ? "Getting them..." : "Waiting for Spotify";
+    string EmptyWords => tab switch
+    {
+        1 when (opened == null ? playlistTotal : shelf.Total) < 0 => LoadingWords,
+        2 when likes.Total < 0 => LoadingWords,
+        3 => query.Trim() == "" ? "Type a song or an artist" : "Nothing found for " + query, _ => "Nothing here yet"
+    };
+}
