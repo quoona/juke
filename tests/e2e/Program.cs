@@ -16,6 +16,7 @@ if (args.Contains("--ws"))
 {
     var data = args[Array.IndexOf(args, "--data-dir") + 1];
     if (!File.Exists(Path.Combine(data, "key"))) { Console.Error.WriteLine("error: no API key found, run setup-api-key first"); return 1; }
+    if (File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "jukecheck.age")) == "old") { Console.Error.WriteLine("error: this version has expired"); return 10; }
     if (File.Exists(Path.Combine(data, "ill"))) { Console.Error.WriteLine("error: no sound device"); return 3; }
     File.WriteAllText(Path.Combine(data, "volume"), args[Array.IndexOf(args, "--initial-volume") + 1]);
     File.WriteAllText(Path.Combine(data, "soloist.pid"), Environment.ProcessId.ToString());
@@ -82,6 +83,7 @@ class Checks(string[] args)
     {
         Directory.CreateDirectory(Path.Combine(folder, "soloist"));
         foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "jukecheck*")) File.Copy(file, Path.Combine(folder, "soloist", file == Environment.ProcessPath ? Player : Path.GetFileName(file)), true);
+        File.WriteAllText(Path.Combine(folder, "soloist", "jukecheck.age"), "new");
     }
 
     // On a Mac the player outlives a juke that was killed, until the next start.
@@ -90,6 +92,10 @@ class Checks(string[] args)
         try { Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")))).Kill(); }
         catch (Exception problem) when (problem is IOException or ArgumentException or FormatException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }
+
+    int PlayerId => int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
+    static bool Ended(int pid) { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }
+    void DropPlayer() { Process.GetProcessById(PlayerId).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); }
 
     // What the pretend browser and the clipboard were given.
     static bool Opened(string words) { try { return File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt")).Contains(words); } catch (IOException) { return false; } }
@@ -142,6 +148,8 @@ class Checks(string[] args)
         return failed == 0 ? 0 : 1;
     }
 
+    void WriteSettings(string look) => File.WriteAllText(Path.Combine(folder, "data", "settings.json"), $$"""{"ClientId":"0123456789abcdef0123456789abcdef","Look":"{{look}}","PlayerReady":true}""");
+
     // Set up before, the window open and the first song playing.
     void Ready()
     {
@@ -149,7 +157,7 @@ class Checks(string[] args)
         PutSoloist();
         Directory.CreateDirectory(Path.Combine(data, "soloist"));
         File.WriteAllText(Path.Combine(data, "soloist", "key"), "saved");
-        File.WriteAllText(Path.Combine(data, "settings.json"), $$"""{"ClientId":"0123456789abcdef0123456789abcdef","Look":"{{(args[0] is "sunrise" or "nightdrive" ? args[0] : "pandan")}}","PlayerReady":true}""");
+        WriteSettings(args[0] is "sunrise" or "nightdrive" ? args[0] : "pandan");
         File.WriteAllBytes(Path.Combine(data, "signin.bin"), Terminal.Lock("refresh"));
         Open();
         Ok(Until(() => term.Titles.Any(t => t.Contains("Nothing playing yet")), 10000), "the window opens");
@@ -193,7 +201,8 @@ class Checks(string[] args)
         Key(Enter, 200); See("Waiting for your tap");
         Key("h", 200); See("guest Wi-Fi"); Shot("setup3-help"); Key("h", 200); See("Tap the devices icon"); Never("guest Wi-Fi", "after H again");
         Key("k", 300); Ok(Until(() => term.Console.Split(asks).Length > 3, 5000), "K asks for the key again");
-        Type("secret"); Key(Enter); See("Waiting for your tap", 8000);
+        world.Mute = true; world.DropLines(); Type("secret"); Key(Enter); See("Starting the player", 8000); See("The player does not answer", 25_000); See("Show the player who you are"); Shot("setup3-silent");
+        world.Mute = false; Key(Enter); See("Waiting for your tap", 8000);
         world.Pair();
         See("Got it. You can put the phone away"); See("✓ One tap"); Shot("setup3-found");
         See("Pick a look"); See("A song goes here");
@@ -216,6 +225,7 @@ class Checks(string[] args)
     void Playing()
     {
         Key(RightKey, 200); See("Late night port"); See("Coffee first"); Shot("playlists");
+        See("1 song"); Never("1 songs", "for a list with one song");
         Key(Enter); See("Slow Boat", 3000);
         Key(Down); Key(Enter);
         Ok(Until(() => world.Active == "juke" && world.Current == world.Songs[1] && world.Playing), "plays the second song of the list");
@@ -313,7 +323,19 @@ class Checks(string[] args)
         pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid"))); Process.GetProcessById(pid).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); Pack();
         Key(Enter); See("PLAYER MISSING", 5000); Key(Enter); Ok(Until(() => !term.Has("PLAYER MISSING") && !term.Has("GETTING THE PLAYER") && !term.Has("PLAYER STOPPED"), 15000), "Enter gets a player that is gone"); Thread.Sleep(1200);
         Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "and it plays");
-        world.Quota = true; Key("/", 60); Type("rain"); See("SPOTIFY LIMIT"); Key(Esc, 100); Key(" ", 200); Ok(!world.Playing, "the player does not care about the limit"); Key(" ", 100); world.Quota = false;
+        // Too old: it ends with 10, and Enter gets the new one.
+        DropPlayer(); File.WriteAllText(Path.Combine(folder, "soloist", "jukecheck.age"), "old"); Key(Enter); See("PLAYER TOO OLD", 6000); See("Enter gets the new one"); Shot("stage-expired");
+        Key(Enter); Ok(Until(() => !term.Has("PLAYER TOO OLD") && !term.Has("GETTING THE PLAYER") && !term.Has("PLAYER STOPPED"), 15000), "Enter gets the new player"); Thread.Sleep(1200);
+        Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "and the new one plays");
+        // It runs but does not answer: Enter ends that one and starts another.
+        DropPlayer(); world.Mute = true; Key(Enter, 300); Ok(Until(() => !term.Has("PLAYER STOPPED"), 6000), "it starts"); Thread.Sleep(15000); Never("NOT ANSWERING", "too early");
+        See("PLAYER NOT ANSWERING", 8000); See("Enter starts it again"); Shot("stage-silent");
+        var hung = PlayerId; Ok(!Ended(hung), "it still runs"); world.Mute = false; Key(Enter); Ok(Until(() => Ended(hung), 5000), "Enter ends the one that hangs"); Ok(Until(() => !term.Has("PLAYER NOT ANSWERING") && !term.Has("PLAYER STOPPED"), 6000), "and starts another"); Thread.Sleep(1200);
+        Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "which plays"); Ok(PlayerId != hung, "it is a fresh one");
+        (world.Quota, world.Wait) = (true, 4); Key("/", 60); Type("rain"); See("SPOTIFY LIMIT"); Key(Esc, 100); Key(" ", 200); Ok(!world.Playing, "the player does not care about the limit"); Key(" ", 100); world.Quota = false; Ok(Until(() => !term.Has("SPOTIFY LIMIT"), 9000), "the limit passes");
+        // A no from Spotify says too that the connection is back.
+        world.NetDown = true; Key("l", 400); See("NO CONNECTION", 5000); world.Quota = true; world.NetDown = false; Key(Enter); See("SPOTIFY LIMIT"); Never("NO CONNECTION", "when Spotify answers with a limit"); See("Back online"); world.Quota = false; Ok(Until(() => !term.Has("SPOTIFY LIMIT"), 9000), "that one passes too");
+        world.NetDown = true; Key("l", 400); See("NO CONNECTION", 5000); (world.Pass, world.SignInDead) = ("another", true); world.NetDown = false; Key(Enter); See("SIGNED OUT"); Never("NO CONNECTION", "when Spotify answers that the sign-in ran out");
     }
 
     void Look(string look)
@@ -357,15 +379,29 @@ class Checks(string[] args)
         Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }), "the player goes with it");
         world.DropLines(); world.GiveTo(null); world.Current = null; world.Playing = false;
         var secret = Path.Combine(folder, "data", "signin.bin"); Ok(OperatingSystem.IsWindows() ? !File.ReadAllText(secret).Contains("refresh") : File.GetUnixFileMode(secret) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), "the sign-in is not readable for others");
-        term.Dispose(); Open();
+        var built = (int days) => Environment.SetEnvironmentVariable("JUKE_BUILT", DateTime.UtcNow.AddDays(-days).ToString("yyyy-MM-dd"));
+        const string line = "days old. Paste the install line to look for a newer one.";
+        built(91); term.Dispose(); Open();
+        See("This juke is 91 " + line, 5000); See("github.com/quoona/juke"); Shot("open-old-stage"); Thread.Sleep(2500); Ok(term.Has(line), "long enough to read it");
         See("UP NEXT", 9000); Ok(File.ReadAllText(Path.Combine(folder, "data", "soloist", "volume")) == "80", "as loud as it was");
         world.Volume = 30; world.Tell(new { type = "volume_changed", volume = 30 }); See("■ 30");
         See("No Merge on Friday"); See("PAUSED IN Late night port"); See("1:1");
         Thread.Sleep(1200); Key("-"); Ok(Until(() => world.Volume == 20), "volume before anything plays"); Key(" "); Ok(Until(() => world.Current == world.Songs[4] && world.Context!.Name == "Late night port" && world.Position > 65_000, 5000), "goes on where it stopped"); Same("after a restart"); Never("SIGNED OUT", "with the sign-in that was saved last");
+        DropPlayer(); world.Mute = true; Key(Enter, 300); See("PLAYER NOT ANSWERING", 28000); world.Mute = false; world.Pair(); Ok(Until(() => !term.Has("NOT ANSWERING")), "one that answers late is welcome"); Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "and plays");
         pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid"))); term.App.Kill(); if (!Windows) { Ok(Until(() => term.App.HasExited), "killed"); term.Dispose(); Open(); } Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }, 8000), "the player ends when the window is closed");
-        if (Windows) return;
-        See("UP NEXT", 9000); Thread.Sleep(1200); pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
-        Pty.Hangup(term.App.Id); Ok(Until(() => term.App.HasExited), "juke ends with its window"); Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }), "and the player with it");
+        if (!Windows)
+        {
+            See("UP NEXT", 9000); Thread.Sleep(1200); pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
+            Pty.Hangup(term.App.Id); Ok(Until(() => term.App.HasExited), "juke ends with its window"); Ok(Until(() => { try { return Process.GetProcessById(pid).HasExited; } catch (ArgumentException) { return true; } }), "and the player with it");
+        }
+        term.Dispose(); Open(); Ok(!Until(() => term.Has(line) || term.Has("UP NEXT"), 9000) || !term.Has(line), "says it once a week");
+        foreach (var look in new[] { "sunrise", "nightdrive" })
+        {
+            term.Dispose(); WriteSettings(look); Open(); See("This juke is 91 " + line, 5000); See("github.com/quoona/juke"); Thread.Sleep(1200); Shot("open-old-" + look);
+            Key("x"); Ok(Until(() => !term.Has(line), 1000), "any key goes on, in " + look);
+        }
+        using (var help = Process.Start(new ProcessStartInfo(app, "help") { RedirectStandardOutput = true, CreateNoWindow = true })!) Ok(System.Text.RegularExpressions.Regex.IsMatch(help.StandardOutput.ReadToEnd(), @"^juke \d+\.\d+\.\d+\r?\n"), "juke help says its version");
+        built(89); term.Dispose(); WriteSettings("pandan"); Open(); Ok(!Until(() => term.Has(line) || term.Has("UP NEXT"), 9000) || !term.Has(line), "nothing to say before 90 days");
     }
 
     // Started without a connection, then a limit, then signed out by Spotify.

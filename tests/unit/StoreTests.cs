@@ -57,4 +57,20 @@ public class StoreTests
 
         Assert.Equal(("abc", song, 61_000), (settings.ClientId, settings.LastTrack, settings.LastPosition));
     }
+
+    [Fact]
+    public void Settings_from_before_never_said_how_old_juke_is()
+    {
+        Directory.CreateDirectory(Store.Folder);
+        File.WriteAllText(SettingsFile, "{ \"Look\": \"sunrise\" }");
+
+        Assert.Equal(default, Store.Load().AgeSaid);
+    }
+
+    [Fact]
+    public void Juke_knows_its_version_and_the_day_it_was_built()
+    {
+        Assert.Matches(@"^\d+\.\d+\.\d+$", Store.Version);
+        Assert.InRange(Store.Age, 0, 30);
+    }
 }

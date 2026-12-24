@@ -40,6 +40,7 @@ public class World
     public string Repeat = "off";
     public int Volume = 60, Slow = 60, Wait = 3000, Knocks;
     public string Pass = "access"; // Another one makes the old sign-in run out.
+    public bool Mute; // Soloist runs and lets juke in, but says nothing.
     public bool TokenDown, Stuck; // Stuck: a download starts and then nothing more comes.
     public int Busy; // How many questions get "too many, wait 2 seconds".
     string refresh = "refresh"; // Only the one handed out last is good.
@@ -163,8 +164,8 @@ public class World
         lock (gate)
         {
             lines.Add(line);
-            Tell(new { type = "auth_state", logged_in = Paired, is_active = Active == "juke", device_name = "juke" });
-            if (Paired) Tell(State());
+            if (!Mute) Tell(new { type = "auth_state", logged_in = Paired, is_active = Active == "juke", device_name = "juke" });
+            if (Paired && !Mute) Tell(State());
         }
         var buffer = new byte[4096];
         try
