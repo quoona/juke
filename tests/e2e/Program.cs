@@ -25,10 +25,18 @@ if (args is ["open" or "copy", var page])
 {
     if (args[0] == "copy") page = "copy " + page;
     // Someone else knocks first, without knowing the state.
-    if (page.Contains("/authorize?")) File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt"), $"stranger: {(int)new HttpClient().GetAsync("http://127.0.0.1:8888/callback?code=abc&state=guess").Result.StatusCode}\n");
+    if (page.Contains("/authorize?")) Keep($"stranger: {(int)new HttpClient().GetAsync("http://127.0.0.1:8888/callback?code=abc&state=guess").Result.StatusCode}\n");
     if (page.StartsWith("http://127.0.0.1")) new HttpClient().GetStringAsync(page).Wait();
-    File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt"), page + "\n");
+    Keep(page + "\n");
     return 0;
+
+    // Two of these can write at the same moment.
+    static void Keep(string line)
+    {
+        for (var attempt = 0; ; attempt++)
+            try { File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("JUKE_DATA")!, "opened.txt"), line); return; }
+            catch (IOException) when (attempt < 200) { Thread.Sleep(10); }
+    }
 }
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 return new Checks(args).Run();
@@ -159,7 +167,7 @@ class Checks(string[] args)
         Key("\x7f\x7f\x7f");
         Type("0123456789abcdef0123456789abcdef"); See("Press Enter to sign in"); Shot("setup1"); Key(Enter);
         See("2 of 5", 8000); See("Press Enter to get it", 5000); Shot("setup2");
-        Ok(Opened("stranger: 400\n"), "an answer without the right state does not sign in");
+        Ok(Until(() => Opened("stranger: 400\n")), "an answer without the right state does not sign in");
         world.Slow = 1200; Key(Enter, 300); See("Getting it from Spotify"); world.Slow = 60;
         See("The download did not work", 5000); See("2 of 5");
         Pack(); Key(Enter); See("3 of 5", 15000); Shot("setup3");
