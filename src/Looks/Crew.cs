@@ -80,7 +80,7 @@ public partial class App
 
     void Art(string[] rows, int who, int x, int py, int scale = 1)
     {
-        var (drift, colors, winks) = (Tick(700) % 2, Sprites.Colors[who], Winks(who));
+        var (drift, colors, winks) = (Tick(700) % 2, Sprites.Colors[who], Winks(who) || Yawner == who);
         for (var r = 0; r < rows.Length; r++)
             for (var c = 0; c < rows[r].Length; c++)
                 if (rows[r][c] is not '.' and var ch && !(ch == 'M' && (r + drift) % 3 == 0))
@@ -103,6 +103,7 @@ public partial class App
         var hop = Beat(who) % 4 == 1 && who is not (Sprites.Bara or Sprites.Muop or Sprites.Coc) ? scale : 0;
         var (x, py) = (R(middle - WidthOf(who) * scale / 2.0), feet - rows.Length * scale - hop);
         Art(rows, who, x, py, scale);
+        Gape(who, x + Sprites.Heads[who].X * scale, py + Sprites.Heads[who].Y * scale, scale, -1, 7);
         return new Seat(who, x, py, WidthOf(who) * scale, rows.Length * scale);
     }
 
@@ -110,6 +111,7 @@ public partial class App
     {
         var (x, py) = (R(middle - 7 * scale), feet - 8 * scale);
         Art(Sprites.Rest[who], who, x, py, scale);
+        Gape(who, x, py, scale);
         return new Seat(who, x, py, 16 * scale, 8 * scale);
     }
 
@@ -117,6 +119,7 @@ public partial class App
     {
         var (x, py) = (R(middle - 5), R(feet) - 8);
         Art(Sprites.Bare[who], who, x, py);
+        Gape(who, x, py);
         return new Seat(who, x, py, 10, 8);
     }
 
@@ -164,7 +167,7 @@ public partial class App
     {
         var (up, threw) = (Startled(who), now - heartAt);
         var jump = up < 450 ? Hop(who) : who == thrower && threw < 350 ? R(Math.Sin(threw / 350 * Math.PI) * 3) : 0;
-        var at = Asleep && up > 700 ? Nap(who, middle, feet) : Still ? Rest(who, middle, feet - jump) : music.Volume > 0 ? Play(who, middle, feet - jump) : Mime(who, middle, feet - jump);
+        var at = Rising && RiseT(who) < Reach ? Stretch(who, middle, feet) : Asleep && up > 700 ? Nap(who, middle, feet) : Still ? Rest(who, middle, feet - jump) : music.Volume > 0 ? Play(who, middle, feet - jump) : Mime(who, middle, feet - jump);
         Gasp(who, at.X + at.W / 2, at.Y / 2 - 1);
         if (who == Sprites.Ga && music.Volume == 0 && !Still && now - hushAt < 1600) Text(middle - 1, at.Y / 2 - 1, "shh", theme.Text, true);
         crewSpots.Add(at with { Y = at.Y / 2, H = (at.H + 1) / 2 + 1 });

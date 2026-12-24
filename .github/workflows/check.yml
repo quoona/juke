@@ -23,7 +23,7 @@ jobs:
       - run: PARTS="setup playing finding" sh tests/run.sh
       - run: PARTS="elsewhere troubles restart crew" sh tests/run.sh
         if: always()
-      - run: PARTS="stage sunrise nightdrive rough first" sh tests/run.sh
+      - run: PARTS="stage sunrise nightdrive rough hours first" sh tests/run.sh
         if: always()
       # Gets the real Soloist from Spotify and starts it, as far as it goes without a key.
       - run: PARTS=soloist sh tests/run.sh
@@ -52,7 +52,7 @@ jobs:
       - run: PARTS="setup playing finding" sh tests/run.sh
       - run: PARTS="elsewhere troubles restart crew" sh tests/run.sh
         if: always()
-      - run: PARTS="stage sunrise nightdrive rough first" sh tests/run.sh
+      - run: PARTS="stage sunrise nightdrive rough hours first" sh tests/run.sh
         if: always()
       # Gets the real Soloist from Spotify and starts it, as far as it goes without a key.
       - run: PARTS=soloist sh tests/run.sh

@@ -79,6 +79,7 @@ public partial class App
         var up = Startled(who);
         if (up < 450 && bob < 3) bob = -R(Math.Sin(up / 150 * Math.PI));
         Art((Asleep && up > 700 ? Sprites.Naps : Sprites.Bare)[who][..Math.Max(0, 6 - bob)], who, x, py + bob);
+        Gape(who, x, py + bob, 1, 0, 6 - bob);
         Gasp(who, x + 10, (py + 1) / 2);
     }
 

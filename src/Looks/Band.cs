@@ -176,7 +176,7 @@ public partial class App
             bar = 18;
             if (!music.Playing && !Offline)
             {
-                var words = Asleep ? "shh, they dozed off" : "coffee break";
+                var words = Asleep ? "shh, they dozed off" : Awake < 3300 ? "good morning" : "coffee break";
                 Text(x + (w - words.Length) / 2, 12, words, theme.Text, false, theme.Line);
             }
         }

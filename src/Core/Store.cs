@@ -36,6 +36,8 @@ public static class Store
     public static readonly DateTime Built = DateTime.ParseExact((Pretend ? Environment.GetEnvironmentVariable("JUKE_BUILT") : null)
         ?? typeof(Store).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == "Built").Value!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
     public static int Age => (DateTime.UtcNow - Built).Days;
+    // For the checks it is noon, or the hour they ask for.
+    public static int Hour => !Pretend ? DateTime.Now.Hour : int.TryParse(Environment.GetEnvironmentVariable("JUKE_HOUR"), out var hour) ? hour : 12;
 
     public static void Show(string page)
     {

@@ -124,6 +124,7 @@ class Checks(string[] args)
             if (part == "mine") { Mine(); return failed; }
             // A line-up of its own, and nobody waits five minutes until they sleep.
             if (part == "crew" && Environment.GetEnvironmentVariable("JUKE_SEATS") == null) Environment.SetEnvironmentVariable("JUKE_SEATS", "3");
+            if (part == "hours") Environment.SetEnvironmentVariable("JUKE_HOUR", "2");
             if (part == "setup") Setup(); else Ready();
             switch (part)
             {
@@ -133,6 +134,7 @@ class Checks(string[] args)
                 case "troubles": Troubles(); break;
                 case "stage" or "sunrise" or "nightdrive": Look(part); break;
                 case "crew": Crew(); break;
+                case "hours": Hours(); break;
                 case "restart": Restart(); break;
                 case "first": First(); break;
                 case "rough": Rough(); break;
@@ -454,6 +456,51 @@ class Checks(string[] args)
         Key(" ", 150); See("!", 600); Shot("crew-awake"); Thread.Sleep(2200); Ok(Moved(home, Places()) == 5, "after a sleep everyone has a new place"); Shot("crew-new");
         term.Resize(52, 9); Thread.Sleep(700); Click(10, 4); See("!", 400); Shot("crew-mini-jump"); term.Resize(124, 36); Thread.Sleep(700);
         Same("after all that");
+    }
+
+    // The crew lives by the clock: they yawn at night and stretch in the morning.
+    void Hours()
+    {
+        void At(string hour, string look = "pandan") { term.Dispose(); world.DropLines(); world.GiveTo(null); Environment.SetEnvironmentVariable("JUKE_HOUR", hour); WriteSettings(look); Open(); }
+        // Shut eyes and an open mouth change how many pixels are dark. A blink is over long before a yawn.
+        List<long> Yawns(int ms, string name)
+        {
+            const int dark = 0x15110e;
+            var (all, since, still, clock) = (new List<long>(), -1L, 0, Stopwatch.StartNew());
+            for (; clock.ElapsedMilliseconds < 600; Thread.Sleep(10)) still = Math.Max(still, term.Spot(dark, 14).Count);
+            for (clock.Restart(); clock.ElapsedMilliseconds < ms; Thread.Sleep(10))
+            {
+                var same = term.Spot(dark, 14).Count == still;
+                if (same) { if (since >= 0 && clock.ElapsedMilliseconds - since > 600) all.Add(clock.ElapsedMilliseconds - since); since = -1; continue; }
+                if (since < 0) since = clock.ElapsedMilliseconds;
+                else if (clock.ElapsedMilliseconds - since is > 800 and < 840) Shot(name + all.Count);
+            }
+            return all;
+        }
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(1500); Never("good morning", "at night");
+        for (var i = 0; i < 4; i++) { Thread.Sleep(1900); Shot("hours-night-stage" + i); }
+        Key("t"); Key(" ", 800);
+        var seen = Yawns(24_500, "hours-yawn"); Ok(seen.Count is >= 4 and <= 7 && seen.All(ms => ms < 2300), $"at night they yawn, one at a time: {string.Join(" ", seen)} ms");
+        Key("t", 1500); Shot("hours-night-van");
+
+        // Up on the toes with both arms in the air there is more to see of each one.
+        void Rise(string name)
+        {
+            See("good morning", 9000);
+            int[] coats = [0xf5ead6, 0xd9a05b, 0xe9d9bd, 0xa9744a, 0xa3c76d, 0x9fb3cc], most = new int[6];
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 3500; Thread.Sleep(10))
+            {
+                if (pictures != "" && most[5] == 0 && clock.ElapsedMilliseconds > 1500) term.Dump(Path.Combine(pictures, name + ".json"));
+                for (var i = 0; i < 6; i++) if (clock.ElapsedMilliseconds > 1500) most[i] = Math.Max(most[i], term.Spot(coats[i], 18).Count);
+            }
+            Ok(Until(() => !term.Has("good morning")), "once"); Thread.Sleep(600);
+            var less = coats.Select((c, i) => most[i] - term.Spot(c, 18).Count).ToArray(); Ok(less[1..].All(n => n >= 10), $"all of them stretch: {string.Join(" ", less)} pixels more");
+        }
+        At("7"); Rise("hours-morning"); See("coffee break");
+        At("8", "sunrise"); Rise("hours-morning-sunrise");
+        At("8", "nightdrive"); Thread.Sleep(5500); Shot("hours-morning-van");
+        At("9", "sunrise"); See("Paused, from", 9000); Thread.Sleep(1500); Never("good morning", "at nine");
+        seen = Yawns(9000, "hours-day"); Ok(seen.Count == 0, $"by day nobody yawns: {string.Join(" ", seen)} ms");
     }
 
     void Restart()

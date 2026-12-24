@@ -41,6 +41,13 @@ public static class Sprites
     public static readonly string[][] Rest = [.. Halves.Select(half => half.Select((row, y) => WithCoffee(Whole(row).PadRight(16, '.').ToCharArray(), Coffee[y])).ToArray())];
     // Eyes are two pixels high. Closed, only the lower one is left.
     public static readonly string[][] Naps = [.. Bare.Select(rows => rows.Select((row, y) => new string([.. row.Select((ch, x) => ch == 'K' && y + 1 < rows.Length && rows[y + 1][x] == 'K' ? 'B' : ch)])).ToArray())];
+    // A yawn on the face: row, column, colours. While they play, the head is a little further to the right or down.
+    public static readonly (int Row, int Left, string Line)[][] Yawns =
+    [
+        [(4, 3, "YYYY"), (5, 4, "RR"), (6, 4, "YY")], [(5, 3, "KKKK"), (6, 3, "KRRK"), (7, 4, "KK")], [(5, 3, "KKKK"), (6, 3, "KRRK")],
+        [(6, 3, "KRRK"), (7, 3, "KKKK")], [(4, 1, "KKKKKKKK"), (5, 1, "KRRRRRRK"), (6, 2, "KKKKKK")], [(-1, 4, "LL"), (0, 4, "LL"), (1, 4, "LL"), (2, 4, "LL"), (5, 3, "TKKT"), (6, 4, "RR"), (7, 4, "BB")]
+    ];
+    public static readonly (int X, int Y)[] Heads = [(1, 0), (1, 0), (3, 0), (4, 0), (0, 2), (0, 0)];
     public static readonly int[][] Colors =
     [
         Paint(0xf5ead6, 0xa9744a, 0xffffff, 0xa3c76d), Paint(0xd9a05b, 0xa86f3c, 0xf5ead6), Paint(0xe9d9bd, 0xa9744a, 0xfffaf0, 0xa3c76d),

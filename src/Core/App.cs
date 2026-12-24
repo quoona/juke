@@ -192,7 +192,7 @@ public partial class App
     int Pace()
     {
         var latest = Math.Max(Math.Max(Math.Max(swapAt, arrived), Math.Max(changed, stopped)), Math.Max(Math.Max(heartAt, mixAt), Math.Max(Math.Max(woke, pokedAt), offAt)));
-        if (scene == Scene.Open || solo >= 0 || carry != null || Looking || now - latest < 1600 || Math.Abs(music.Share - shown) > 0.004) return 33;
+        if (scene == Scene.Open || solo >= 0 || Rising || carry != null || Looking || now - latest < 1600 || Math.Abs(music.Share - shown) > 0.004) return 33;
         if (typing || Setup) return 100;
         if (!Roomy || !Crew) return music.Playing ? 200 : 400;
         return Offline ? 80 : music.Playing ? Night ? 90 : 75 : Asleep ? 350 : (int)Math.Clamp(NextWink + 1, 15, 200);

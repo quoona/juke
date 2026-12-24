@@ -71,6 +71,7 @@ public partial class App
                 return places;
             }
             Troupe(SkyCast, Places, crow ? Sprites.Ga : -1);
+            if (Awake < 3300) Center(5, "good morning", theme.Accent, true);
             var now2 = Places(seats);
             if (crow)
             {
