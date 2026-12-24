@@ -24,6 +24,10 @@
 
 juke is the remote. The sound comes from Soloist, Spotify's own player without a window, which juke gets from Spotify for you. Free and open source. Not made or endorsed by Spotify.
 
+## What it knows about you
+
+juke talks to Spotify and to nobody else. Your sign-in stays on your computer: locked to your Windows account, or on a Mac in a file that only you can read. You paste the Soloist key into Soloist itself, in the same window: juke does not see it. More about this, and how to report a security problem: [SECURITY.md](SECURITY.md).
+
 ## Install
 
 Paste one line. It is the same line for updating later. You need [Spotify Premium](#what-you-need).
@@ -134,10 +138,6 @@ curl -fsSL https://quoona.github.io/juke-install/remove-mac.sh | sh
 ```
 
 Something wrong? [Open an issue](https://github.com/quoona/juke/issues/new) with your system, your terminal and a screenshot.
-
-## What it knows about you
-
-juke talks to Spotify and to nobody else. Your sign-in stays on your computer: locked to your Windows account, or on a Mac in a file that only you can read. You paste the Soloist key into Soloist itself, in the same window: juke does not see it. More about this, and how to report a security problem: [SECURITY.md](SECURITY.md).
 
 ## Changing it
 
