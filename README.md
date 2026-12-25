@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://juke.l33la-01.dev">Website</a> &nbsp;·&nbsp;
   <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#three-looks">Three looks</a> &nbsp;·&nbsp;
   <a href="#keys">Keys</a> &nbsp;·&nbsp;
