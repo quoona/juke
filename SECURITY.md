@@ -9,7 +9,7 @@ Only the latest release gets fixes. To get them, paste the install line again.
 ## What juke does with your account
 
 - **Your Spotify password:** juke never sees it. You sign in on Spotify's own page, and the answer comes back to `127.0.0.1` with a code that works once and only for this copy of juke (OAuth with PKCE and a state).
-- **The sign-in it keeps:** on Windows it is encrypted for your Windows account (DPAPI). On a Mac it is a file that only your user can read. `juke signout` deletes it.
+- **The sign-in it keeps:** on Windows it is encrypted for your Windows account (DPAPI). On a Mac it is a file that only your user can read. Signing out in the settings, or `juke signout`, deletes it.
 - **What the sign-in allows:** read your playlists and liked songs, see what is playing and on which of your devices, like and unlike, and control the player. It cannot change your playlists, your password or your plan.
 - **The Soloist key:** you type it into Soloist itself, juke does not store it.
 - **Where it connects:** to Spotify over HTTPS, and to Soloist on your own computer. There is no server of juke, no statistics and no ads.

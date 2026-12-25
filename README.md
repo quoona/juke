@@ -48,19 +48,20 @@ curl -fsSL https://raw.githubusercontent.com/quoona/juke/main/install/mac.sh | s
   <img src="docs/demo.gif" alt="juke playing No Merge on Friday: a click makes the elephant jump, the next song, a like, back again, then the other two looks" width="830">
 </p>
 
-juke opens by itself and leads you through three small things, one page at a time. That is needed only once, and the player comes by itself meanwhile:
+juke opens by itself and leads you through two small things, one page at a time. That is needed only once, and the player comes by itself meanwhile:
 
 <p align="center">
-  <img src="docs/setup.png" alt="Four pages of the setup: what is needed and why, a client ID, the key for the player, and one tap on your phone" width="830">
+  <img src="docs/setup.png" alt="Four pages of the first start: what is needed and why, the key for the player, one tap on your phone, and the offer to add search, likes and playlists" width="830">
 </p>
 
-1. **Your own app** at Spotify, for its client ID: lets juke show your playlists, likes and search
-2. **A key** for Soloist, the player: lets it run on your Premium account
-3. **One tap** on `juke` in Spotify on your phone, on the same Wi-Fi: tells the player whose Spotify it is
+1. **A key** for Soloist, the player: lets it run on your Premium account
+2. **One tap** on `juke` in Spotify on your phone, on the same Wi-Fi: tells the player whose Spotify it is
 
 Why the phone? The player has no window, so it cannot ask you to sign in. A Spotify app where you are signed in already does that for it, once. A tablet or another computer with Spotify works too.
 
-Then pick a look. Shown on Windows, a Mac differs a little. The client ID and the key are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
+Then the music is on and you pick a look. Search, your likes and your playlists need one thing more, **your own app** at Spotify: one form, once. juke offers it right after, and again when you open one of those tabs. Until then you pick the music on your phone.
+
+Shown on Windows, a Mac differs a little. The key and the client ID of your app are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
 
 ### What you need
 
@@ -79,13 +80,14 @@ Then pick a look. Shown on Windows, a Mac differs a little. The client ID and th
 | <a href="docs/look-stage.png"><img src="docs/look-stage.png" alt="Band on stage" width="240"></a> | <a href="docs/look-sunrise.png"><img src="docs/look-sunrise.png" alt="Sunrise" width="240"></a> | <a href="docs/look-nightdrive.png"><img src="docs/look-nightdrive.png" alt="Night drive" width="240"></a> |
 | Six players, stage lights, warm and dark | One calm row, the sun follows the song | A van at night, every album is another place |
 
-The crew has something to do when things happen: a new song, a like, shuffle, a search, no connection. Pause for five minutes and they fall asleep. Where they stand is new each time you open juke. `M` sends them home.
+The crew has something to do when things happen: a new song, a like, shuffle, a search, no connection. Pause for five minutes and they fall asleep. Late at night one of them yawns now and then, and in the morning they all stretch. Where they stand is new each time you open juke. `M` sends them home.
 
 ## What it does
 
 - **Plays** your playlists, liked songs, albums and what you search for, with shuffle, repeat and a queue
 - **Moves** the music between your computer, phone and speakers
 - **Shows** the real album art, untouched, in terminals that can draw pictures
+- **Takes a coffee break** if you work in rounds: 25 minutes of music and 5 of coffee, or 50 and 10, then it goes on by itself
 - **Keeps working** when the Web API does not answer: play, pause, next and volume go straight to the player
 - **Stays small**: juke and Soloist took about 160 MB together while playing, the Spotify app about 1 GB on the same Windows laptop. A Windows Terminal window opened only for juke adds about 170 MB.
 
@@ -107,8 +109,11 @@ The crew has something to do when things happen: a new song, a like, shuffle, a 
 | `+` `-` | volume |
 | `T` `M` | change the look, hide the crew |
 | `O` | open the song in Spotify |
+| `Esc` | settings |
 | `?` | all keys |
 | `Q` | pause and quit |
+
+The settings open while the music plays on: the look, who always stands in the middle, a calmer show, how loud, music right at the start, the coffee break, the media keys and signing out.
 
 The mouse works too: click a tab, a song, the volume, or one of the crew. A double-click on one of them opens a solo. The play and next keys of the keyboard work on Windows only.
 
