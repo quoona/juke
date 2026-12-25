@@ -132,6 +132,17 @@ public sealed class Terminal : IDisposable
         return (n, sx / Math.Max(1, n), sy / Math.Max(1, n));
     }
 
+    // Arms in the air: five pixels of one colour above each other, with none of it on either side.
+    public int Arms(int color, int rows)
+    {
+        lock (gate)
+        {
+            bool Is(int x, int y) { if (x < 0 || x >= W || y < 0) return false; var c = cells[y / 2 * W + x]; return (c.Ch == "█" || (c.Ch == "▀" && y % 2 == 0) ? c.Fg : c.Bg) == color; }
+            bool Lone(int x, int y) => Is(x, y) && !Is(x - 1, y) && !Is(x + 1, y);
+            return Enumerable.Range(0, W * (rows * 2 - 4)).Count(i => Enumerable.Range(i / W, 5).All(y => Lone(i % W, y)) && !Is(i % W, i / W - 1));
+        }
+    }
+
     public void Dump(string file)
     {
         lock (gate) File.WriteAllText(file, JsonSerializer.Serialize(new

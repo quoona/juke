@@ -589,18 +589,18 @@ class Checks(string[] args)
         var seen = Yawns(24_500, "hours-yawn"); Ok(seen.Count is >= 4 and <= 7 && seen.All(ms => ms < 2300), $"at night they yawn, one at a time: {string.Join(" ", seen)} ms");
         Key("t", 1500); Shot("hours-night-van");
 
-        // Up on the toes with both arms in the air there is more to see of each one.
+        // Up on the toes, each of them with both arms in the air for more than a second.
         void Rise(string name)
         {
             See("good morning", 9000);
             int[] coats = [0xf5ead6, 0xd9a05b, 0xe9d9bd, 0xa9744a, 0xa3c76d, 0x9fb3cc], most = new int[6];
             for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 3500; Thread.Sleep(10))
             {
-                if (pictures != "" && most[5] == 0 && clock.ElapsedMilliseconds > 1500) term.Dump(Path.Combine(pictures, name + ".json"));
-                for (var i = 0; i < 6; i++) if (clock.ElapsedMilliseconds > 1500) most[i] = Math.Max(most[i], term.Spot(coats[i], 18).Count);
+                if (pictures != "" && most[5] == 0) term.Dump(Path.Combine(pictures, name + ".json"));
+                for (var i = 0; i < 6; i++) most[i] = Math.Max(most[i], term.Arms(coats[i], 18));
             }
             Ok(Until(() => !term.Has("good morning")), "once"); Thread.Sleep(600);
-            var less = coats.Select((c, i) => most[i] - term.Spot(c, 18).Count).ToArray(); Ok(less[1..].All(n => n >= 10), $"all of them stretch: {string.Join(" ", less)} pixels more");
+            var left = coats.Select(c => term.Arms(c, 18)).ToArray(); Ok(most.Zip(left).All(n => n.First >= n.Second + 2), $"all of them stretch: {string.Join(" ", most)} arms in the air, then {string.Join(" ", left)}");
         }
         At("7"); Rise("hours-morning"); See("coffee break");
         At("8", "sunrise"); Rise("hours-morning-sunrise");
