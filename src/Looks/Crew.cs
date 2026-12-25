@@ -93,14 +93,22 @@ public partial class App
     bool Winks(int who) => now >= WinkAt && now < WinkAt + Wink && who == (int)(Hash(Math.Floor(now / Turn) + 0.5) * 6);
     double NextWink => now < WinkAt ? WinkAt - now : now < WinkAt + Wink ? WinkAt + Wink - now : Turn - now % Turn;
 
-    int Beat(int who) => (int)(now / Sprites.Tempo[who] / (music.Volume > 0 ? 1 : 2) / (settings.Calm ? 2.5 : 1) + who * 0.4);
+    double BeatLength(int who) => Sprites.Tempo[who] * (music.Volume > 0 ? 1 : 2) * (settings.Calm ? 2.5 : 1);
+    double Pulse(int who) => now / BeatLength(who) + who * 0.4;
+    int Beat(int who) => (int)Pulse(who);
     static int WidthOf(int who) => Sprites.Band[who][0][0].Length;
 
     Seat Play(int who, double middle, int feet, int scale = 1)
     {
-        var rows = Sprites.Band[who][Beat(who) % 2];
+        var (beat, length) = (Beat(who), BeatLength(who));
+        var (into, air) = ((Pulse(who) - beat) * length, Math.Min(length, 360));
+        var rows = into < Math.Clamp(length * 0.35, 80, 150) ? Sprites.Between[who][1 - beat % 2] : Sprites.Band[who][beat % 2];
         // Whoever sits at something heavy stays down.
-        var hop = Beat(who) % 4 == 1 && who is not (Sprites.Bara or Sprites.Muop or Sprites.Coc) ? scale : 0;
+        var hops = beat % 4 == 1 && who is not (Sprites.Bara or Sprites.Muop or Sprites.Coc);
+        var hop = hops && into < air ? R(Math.Sin(into / air * Math.PI) * (settings.Calm ? 1 : 2) * scale) : 0;
+        if (who == Sprites.Vang && hops && into > air / 2 && into < air + 90) rows = [.. Sprites.Ears, .. rows[Sprites.Ears.Length..]];
+        // The chicken bends its knees before a hop and after it.
+        if (who == Sprites.Ga && (hops && into >= air && into < air + 90 || beat % 4 == 0 && length - into < 90)) rows = [.. rows.Where((_, r) => r != 9)];
         var (x, py) = (R(middle - WidthOf(who) * scale / 2.0), feet - rows.Length * scale - hop);
         Art(rows, who, x, py, scale);
         Gape(who, x + Sprites.Heads[who].X * scale, py + Sprites.Heads[who].Y * scale, scale, -1, 7);

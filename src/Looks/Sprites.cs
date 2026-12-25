@@ -20,7 +20,7 @@ public static class Sprites
     ];
     static readonly string[] Coffee = ["....M.M", "...M.M.", "", "...CCC.", "...CCCCC", "BBBCCC.C", "...CCCCC", "...CCC"];
 
-    // Two frames each.
+    // Two frames each. Between holds the two on the way: from the first to the second, and back.
     public static readonly string[][][] Band =
     [
         [["...R.RR.R...", "...RRRRRR...", "..BBBBBBBB..", "..BKBBBBKB..", "..BKBYYBKB..", "..BBBBHHBB..", "..BBBBHHBB..", ".SBBBBBBPBS.", ".SBBBBBBBPS.", "...BBBBBB...", "...Y....Y..."],
@@ -36,6 +36,24 @@ public static class Sprites
         [["SS.BBBB.SS......", "SSBBBBBBSS.....Y", "SSBBBBBBSS....YY", "SSKBBBBKSS....YO", "SSKBLLBKSS...YYO", ".BBBLLLLLLYYYYYO", ".BBTLLLLLL...YYO", ".BBBBBBBB.....YO", ".BBBBBBBB.....YY", ".TT....TT......Y"],
          ["SS.BBBB.SS.....Y", "SSBBBBBBSS....YY", "SSBBBBBBSS....YO", "SSKBBBBKSS...YYO", "SSKBLLBKLLYYYYYO", ".BBBLLLLLL...YYO", ".BBTLLLL......YO", ".BBBBBBBB.....YY", ".BBBBBBBB......Y", ".TT....TT......."]]
     ];
+
+    public static readonly string[][][] Between =
+    [
+        [["...R.RR.R...", "...RRRRRR...", "..BBBBBBBB..", "..BKBBBBKB..", "..BKBYYBKB..", "..BBYYHHBB..", "..BBBBHHBB..", "SSBBBBBBPBS.", "..BBBBBBBPS.", "...BBBBBB...", "...Y....Y..."],
+         ["...R.RR.R...", "...RRRRRR...", "..BBBBBBBB..", "..BKBBBBKB..", "..BKBYYBKB..", "..BBYYHHBB..", "..BBBBHHBB..", "SSBBBBBBPBS.", "..BBBBBBBPS.", "...BBBBBB...", "...Y....Y..."]],
+        [["...BBLLBB......", ".SSBBLLBBSS..UU", ".SSKBLLBKSS.VVU", ".SSKBLLBKSS.VV.", ".S.BLKKLB.SVV..", "...BLRRLB.VBB..", "...BBLLLBVVBB..", "..UUUUUUVV.....", ".UULUPPUU......", "UUULPPUUB......", "UUUUUUU.BB.....", ".UUUULL.LL....."],
+         ["...BBLLBB......", ".SSBBLLBBSS..UU", ".SSKBLLBKSS.VVU", ".SSKBLLBKSS.VV.", ".S.BLKKLB.SVV..", "...BLRRLB.VBB..", "...BBLLLBVVBB..", "..UUUUUUVV.....", ".UULUPPUU......", "UUULPPUUB......", "UUUUUUU.BB.....", ".UUUULL.LL....."]],
+        [["...B........B...", "...BB.SSSS.BB...", "...BBBSSSSBBB...", "...BKBBBBBBKB...", "...BKBBRRBBKB...", "..SSBBLLLLBBB...", "..SS.BLLLLBSS...", "RRRRRRRRRRRSSRRR", "RTKTTKTKTTKSSKTR", "RTTTTTTTTTTTTTTR", "RRRRRRRRRRRRRRRR", "..D..........D.."],
+         ["...B........B...", "...BB.SSSS.BB...", "...BBBSSSSBBB...", "...BKBBBBBBKB...", "...BKBBRRBBKB...", "...BBBLLLLBBSS..", "...SSBLLLLB.SS..", "RRRSSRRRRRRRRRRR", "RTKSSTKTTKTKTKTR", "RTTTTTTTTTTTTTTR", "RRRRRRRRRRRRRRRR", "..D..........D.."]],
+        [["....BB......BB....", "....BSBBBBBBSB....", ".....BBBBBBBB.....", ".....BKBBBBKB..YYY", "YYY..BKLLLLKB...H.", ".OOBBBBLKKLBBBBOO.", ".H..BBLLLLLLBB..H.", ".RRRR.RRRRRR.RRRR.", ".TTTT.RTTTTR.TTTT.", ".TTTT.RTTTTR.TTTT.", ".RRRR.RTTTTR.RRRR.", ".D..D.RRRRRR.D..D."],
+         ["....BB......BB....", "....BSBBBBBBSB....", ".....BBBBBBBB.....", ".....BKBBBBKB..YYY", "YYY..BKLLLLKB...H.", ".OOBBBBLKKLBBBBOO.", ".H..BBLLLLLLBB..H.", ".RRRR.RRRRRR.RRRR.", ".TTTT.RTTTTR.TTTT.", ".TTTT.RTTTTR.TTTT.", ".RRRR.RTTTTR.RRRR.", ".D..D.RRRRRR.D..D."]],
+        [["............NNN.", "............NN..", ".TT....TT...NN..", "BTKB..BKTB..NN..", "BTKBBBBKTB.BBN..", "BBBBBBBBBBBBBN..", "BKKKKKKKKB..WWW.", "BBLLLLLLBB.WWPWW", "SBLLLLLLBS.WWPWW", "SBLLLLLLBBB.WPW.", "SBLLLLLLBBB.WPWW", "GG.BBBB.GG..WWW."],
+         ["............NNN.", "............NN..", ".TT....TT...NN..", "BTKB..BKTB..NN..", "BTKBBBBKTB.BBN..", "BBBBBBBBBBBBBN..", "BKKKKKKKKB..WWW.", "BBLLLLLLBB.WWPWW", "SBLLLLLLBS.WWPWW", "SBLLLLLLBBB.WPW.", "SBLLLLLLBBB.WPWW", "GG.BBBB.GG..WWW."]],
+        [["SS.BBBB.SS.....Y", "SSBBBBBBSS....YY", "SSBBBBBBSS....YO", "SSKBBBBKSS...YYO", "SSKBLLBKSS..YYYO", ".BBBLLLLLLYY.YYO", ".BBTLLLLLL....YO", ".BBBBBBBB.....YY", ".BBBBBBBB......Y", ".TT....TT......."],
+         ["SS.BBBB.SS......", "SSBBBBBBSS.....Y", "SSBBBBBBSS....YY", "SSKBBBBKSS....YO", "SSKBLLBKLLYY.YYO", ".BBBLLLLLL..YYYO", ".BBTLLLL.....YYO", ".BBBBBBBB.....YO", ".BBBBBBBB.....YY", ".TT....TT......Y"]]
+    ];
+    // The dog comes down from a hop, and its ears come later.
+    public static readonly string[] Ears = [".SSBBLLBBSS....", ".SSBBLLBBSS..UU", ".SSKBLLBKSS.VVU", ".S.KBLLBK.S.VV.", "...BLKKLB..VV.."];
 
     public static readonly string[][] Bare = [.. Halves.Select(half => half.Select(Whole).ToArray())];
     public static readonly string[][] Rest = [.. Halves.Select(half => half.Select((row, y) => WithCoffee(Whole(row).PadRight(16, '.').ToCharArray(), Coffee[y])).ToArray())];
