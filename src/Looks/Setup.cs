@@ -180,7 +180,7 @@ public partial class App
             Text(left + 19, top + 4 + i * 2, things[i].Why, theme.Text);
         }
         Text(left + 3, top + 8, "Later", theme.Dim);
-        Text(left + 19, top + 8, "your playlists, likes and search. juke shows you how when you want them", theme.Dim);
+        Text(left + 19, top + 8, "your playlists, likes and search, when you want them", theme.Dim);
         Text(left, top + 11, "Have ready", theme.Warn);
         Text(left + 19, top + 11, "Spotify Premium", theme.Text);
         Text(left + 19, top + 12, "Spotify on your phone, on the same Wi-Fi as this computer", theme.Text);

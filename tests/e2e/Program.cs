@@ -187,7 +187,7 @@ class Checks(string[] args)
         world.Paired = false;
         Open();
         const string asks = "API key:";
-        See("Two small things", 5000); See("Have ready"); Shot("setup0");
+        See("Two small things", 5000); See("Have ready"); Shot("setup0"); term.Resize(80, 24); See("when you want them"); term.Resize(124, 36); See("Have ready");
         if (term.App.HasExited) throw new InvalidOperationException("It does not start.");
         // The player comes by itself. This time it gets stuck on the way.
         world.Stuck = true; Key(Enter); See("Get a key for the player");
