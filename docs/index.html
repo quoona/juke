@@ -39,10 +39,10 @@ a{color:var(--gold);text-underline-offset:4px}
 #gate h1{font-size:50px;max-width:94vw}
 #gate,#gate h1{text-shadow:2px 2px 0 #1a0807}
 #ticket{position:relative;margin-bottom:6px}#ticket canvas,#stamped{display:block;image-rendering:pixelated}
-#stub{position:absolute;top:0;padding:0;min-height:0;background:none;touch-action:none;cursor:grab;transform-origin:0 100%;user-select:none;-webkit-user-select:none}
+#stub{position:absolute;top:0;padding:0;min-height:0;background:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #stub:active{cursor:grabbing}
-#stub.wait{animation:tug 4.5s 1.5s infinite}#stub.wait:hover{animation:none;transform:rotate(4deg)}
-@keyframes tug{0%,86%,100%{transform:none}90%{transform:rotate(5deg)}93%{transform:rotate(1deg)}96%{transform:rotate(4deg)}}
+.live #ticket canvas{opacity:0}#over{position:absolute;inset:0;pointer-events:none}
+#gate>h1,#gate>p,#gate>div:last-child{transition:opacity .22s}#gate.hush>h1,#gate.hush>p,#gate.hush>div:last-child{opacity:.16}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
 
 #cinema{border:0;box-shadow:none;background:#0a0b14;padding:0;outline:4px solid var(--paper);outline-offset:0;width:min(92vw,calc((var(--room)*1px - 84px)*1.64),760px);min-width:min(92vw,400px)}
@@ -92,7 +92,7 @@ dialog form{margin-top:14px;text-align:right}
 .short #toast{max-width:204px}.short #end{grid-template-columns:182px minmax(0,1fr);gap:6px 22px}.short #end h2{font-size:20px}.short #end .left{gap:8px;justify-items:start;text-align:left}.short .get{gap:6px}.short #end p{font-size:13px}
 .short #gate{gap:8px}.short .call{min-height:38px}
 @media(max-width:760px){.short #end{grid-template-columns:minmax(0,1fr)}.short #end canvas,.short #count{display:none}}
-@media(prefers-reduced-motion:reduce){#stub.wait,#pin.pop{animation:none}}
+@media(prefers-reduced-motion:reduce){#pin.pop{animation:none}}
 </style>
 </head>
 <body>
@@ -102,7 +102,7 @@ dialog form{margin-top:14px;text-align:right}
   <canvas id="show" role="img" aria-label="A red van with a pixel band drives past the sea, hills, fields and a town, from night to sunrise."></canvas>
 
   <section class="spot" data-stop="0"><div id="gate">
-    <div id="ticket"><canvas id="body" role="img" aria-label="A ticket: juke, six animals, live in your terminal."></canvas><button id="stub" class="wait" aria-label="Tear the stub: copies the install line and opens the curtain"><canvas id="torn"></canvas></button></div>
+    <div id="ticket"><canvas id="body" role="img" aria-label="A ticket: juke, six animals, live in your terminal."></canvas><button id="stub" aria-label="Tear the stub: copies the install line and opens the curtain"><canvas id="torn"></canvas></button></div>
     <h1>A pixel player for Spotify, in your terminal</h1>
     <p id="hint">Pull the stub off the ticket. It copies the install line, lets you on the van and starts the band.</p>
     <div class="row" id="first"><button id="just">Just give me the line</button></div>
@@ -142,6 +142,7 @@ dialog form{margin-top:14px;text-align:right}
 
   <div id="calls"></div>
   <div id="bar"><button id="pin"><span>Copy install line</span><span id="dots" aria-hidden="true"></span></button><button id="sound">Sound on</button></div>
+  <canvas id="over" aria-hidden="true"></canvas>
   <div id="toast" role="status"></div>
   <button id="next" class="go">Start driving</button>
   <p class="quiet" id="news" aria-live="polite"></p>
@@ -309,20 +310,24 @@ function draw(){
     const f=(ago(got[who])-700)/1800;if(f>0&&f<1){const name=NAMES[who][1].toUpperCase(),l=Math.max(2,R(tx-long(name)/2-3)),y=R(up-6-f*16);box(l,y+2,3,1,0xffd166);box(l+1,y+1,1,3,0xffd166);print(name,l+6,y,0xffd166)}
   }
   hearts();
-  const open=Math.max(torn?smooth(part(ago(opened),200,1500)):0,smooth(part(cur,.03,.33)));
+  const open=Math.max(torn?ease(part(ago(opened),30,1150)):0,smooth(part(cur,.03,.33)));
   if(open<1){drapes(open);if(open<=0)peek()}
   steps=null;return d;
 }
 let lastD=0,logo=16;
 // While the curtain is down somebody always looks out through the slit.
 function peek(){
-  const turn=Math.floor(now/3600),who=calm?GA:[GA,VANG,MUOP,COC,DON,BARA][mod(turn,6)],k=(now/3600)%1,out=calm?1:Math.min(smooth(k/.12),smooth((.86-k)/.1)),left=!calm&&turn%2,m=R(W/2),x=left?m-R(out*8):m-10+R(out*8);
-  if(out<=0)return;g.save();g.beginPath();left?g.rect(m-20,0,20,H):g.rect(m,0,20,H);g.clip();box(left?m-2:m,H-15,2,10,0x1a0807);art(WHOLE[who],who,x,H-13-jump(who,4));g.restore();S.seats.push([who,left?m-10:m,H-14,10,10,m]);
+  const turn=Math.floor(now/3600),busy=pull||auto||tk.off,k=(now/3600)%1,m=R(W/2);
+  // Whoever is there when you start pulling stays to watch.
+  if(!busy)watcher=null;else watcher??={who:[GA,VANG,MUOP,COC,DON,BARA][mod(turn,6)],left:turn%2,t0:now};
+  const who=calm?GA:watcher?.who??[GA,VANG,MUOP,COC,DON,BARA][mod(turn,6)],left=!calm&&(watcher?watcher.left:turn%2),out=calm?1:watcher?Math.max(smooth((now-watcher.t0)/250),Math.min(smooth(k/.12),smooth((.86-k)/.1))):Math.min(smooth(k/.12),smooth((.86-k)/.1)),x=left?m-R(out*8):m-10+R(out*8);
+  if(out<=0)return;g.save();g.beginPath();left?g.rect(m-20,0,20,H):g.rect(m,0,20,H);g.clip();box(left?m-2:m,H-15,2,10,0x1a0807);art(WHOLE[who],who,x,H-13-jump(who,5));g.restore();S.seats.push([who,left?m-10:m,H-14,10,10,m]);
+  if(tk.off){const u=left?m-5:m+4;box(u,H-24,1,5,0xffd166);box(u,H-18,1,1,0xffd166)}
 }
 function drapes(open){
-  const half=W/2,seen=R(half*(1-open)),[lx,ly]=spot,rad=Math.min(46,W*.36);
+  const half=W/2,seen=R(half*(1-open)),[lx,ly]=spot,rad=Math.min(46,W*.36)*(1-.42*focus),shake=ago(tk.snapAt)<800&&!calm?1-ago(tk.snapAt)/800:0;
   for(let i=0;i<seen;i++)for(const px of[i,W-1-i]){
-    const f=fold(R(i*half/seen))+.1;box(px,0,1,H,mix(0x7d2b25,0,f));
+    const f=fold(R(i*half/seen+(shake?Math.sin(Math.abs(px-lx)*.22-ago(tk.snapAt)/38)*2.4*shake:0)))+.1;box(px,0,1,H,mix(0x7d2b25,0,Math.min(.92,f+(1-f)*.6*focus)));
     const h=Math.sqrt(Math.max(0,rad*rad-(px-lx)**2));if(h)box(px,ly-h,1,h*2,mix(0xa8443a,0,f*.9));
     box(px,H-5,1,2,0xe8b04b);
   }
@@ -332,7 +337,7 @@ function drapes(open){
 function place(d){
   spots.forEach((el,k)=>{const x=R(k*gap-d)*size,out=x+el.mid+el.half<-8||x+el.mid-el.half>vw+8;if(el.at!==x||el.out!==out){el.at=x;el.out=out;el.style.visibility=out?'hidden':'visible';if(!out)el.style.transform=`translate3d(${x}px,0,0)`}});
   calls.forEach((b,k)=>{if(!b)return;const x=(waits(k)-d)*size,hide=aboard(RIDERS[k])||x<40||x>vw+20;b.style.visibility=hide?'hidden':'visible';if(!hide)b.style.transform=`translate(${clamp(x-b.wide/2,8,vw-b.wide-10)}px,${(up+16)*size-52}px)`});
-  const on=torn||cur>.12||Object.keys(got).length>0;$('pin').style.visibility=on?'visible':'hidden';$('next').style.visibility=torn&&ago(opened)<900||!on?'hidden':'visible';
+  const on=torn||cur>.12||Object.keys(got).length>0;$('pin').style.visibility=on&&!tk.fly?'visible':'hidden';$('next').style.visibility=torn&&ago(opened)<900||!on?'hidden':'visible';
   const words=cur>STOPS[5].from-.02?'Ride again':WHERE[nextStop()];if($('next').textContent!==words)$('next').textContent=words;
   if(!ended&&cur>=STOPS[5].from-.02){ended=true;if(SEAT.every(aboard)){main.cheer=now;tune.fanfare()}}else if(ended&&cur<STOPS[4].to)ended=false;
   tune.mix(who=>who===DON||who===GA||inside(who)?1:.32*clamp(1.05-Math.abs(RIDERS.indexOf(who)*gap-d)/gap*1.5));
@@ -379,7 +384,19 @@ const tune={
   mix(of){for(let w=0;w<6;w++){const v=this.going?of(w):0;if(Math.abs(v-this.want[w])>.004||(!v&&this.want[w])){this.want[w]=v;this.bus[w]?.gain.setTargetAtTime(v,this.ctx.currentTime,.08)}}},
   step(){return this.timer&&this.live()?Math.max(0,Math.floor((this.ctx.currentTime-this.t0)/STEP)):Math.floor(now/(STEP*1000))},
   hush(off){this.off=off;if(off)this.ctx?.suspend();else if(this.going)this.start();else this.wake()},
-  rip(vol=.2,len=.06){if(this.live())hiss(this.out,this.ctx.currentTime,len,vol,2600)},
+  // Paper: one short crackle a tooth, with a dry knock under it. Under a quick hand a steady hiss joins them.
+  hissing:null,
+  zip(v){
+    const c=this.ctx;if(!c||!this.live())return;
+    if(!this.hissing){const b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource(),f=c.createBiquadFilter(),a=c.createGain();s.buffer=b;s.loop=true;f.type='bandpass';f.frequency.value=2600;f.Q.value=.7;a.gain.value=0;s.connect(f).connect(a).connect(this.out);s.start();this.hissing={f,a}}
+    const h=this.hissing;if(v){h.a.gain.cancelScheduledValues(c.currentTime);h.a.gain.setTargetAtTime(v,c.currentTime,.008);h.a.gain.setTargetAtTime(0,c.currentTime+.035,.03)}
+  },
+  tooth(n,p){
+    if(!this.live())return;const c=this.ctx.currentTime;this.zip(n>1?.16+.09*n:.07);this.hissing.f.frequency.setTargetAtTime(1700+2600*p,c,.02);
+    for(let i=0;i<n;i++){const t=c+i*.006+Math.random()*.004;hiss(this.out,t,.014+Math.random()*.02,(.42+Math.random()*.3)/Math.sqrt(n),1500+Math.random()*2600);tone(this.out,t,'triangle',210+Math.random()*120+p*140,.022,.2/n,1500,.001)}
+  },
+  snap(){if(!this.live())return;const c=this.ctx.currentTime;hiss(this.out,c,.05,.95,500);hiss(this.out,c+.012,.26,.4,2600);tone(this.out,c,'sine',210,.16,.7,1200,.001).frequency.exponentialRampToValueAtTime(48,c+.12)},
+  burst(){if(this.live())hiss(this.out,this.ctx.currentTime+.05,1.1,.26,3600)},
   thud(){if(!this.live())return;const c=this.ctx.currentTime;tone(this.out,c,'sine',150,.13,.5,900).frequency.exponentialRampToValueAtTime(55,c+.1);hiss(this.out,c,.05,.16,1200)},
   hop(){if(this.live())tone(this.out,this.ctx.currentTime,'triangle',260,.5,.22,2400).frequency.exponentialRampToValueAtTime(780,this.ctx.currentTime+.36)},
   honk(){if(this.live())for(const at of[0,.17])for(const f of[349,440])tone(this.out,this.ctx.currentTime+at,'square',f,.13,.1,1900)},
@@ -408,31 +425,125 @@ $('just').onclick=()=>$('lines').showModal();
 $('pin').onclick=async()=>{if(await copy(OS[os].get)){toast(copied());$('pin').classList.remove('pop');void $('pin').offsetWidth;$('pin').classList.add('pop')}else $('lines').showModal()};
 $('gone').onclick=async()=>toast(await copy(OS[os].gone)?`Copied. It removes juke when you paste it in ${OS[os].app}.`:OS[os].gone);
 
-const stub=$('stub');let pull=null;
-const lean=(dx,dy,t)=>{const down=dy>Math.abs(dx)*.6;stub.style.transformOrigin=down?'0 0':'0 100%';return`translate(${dx*.16}px,${dy*.16}px) rotate(${(down?-1:1)*t*17}deg)`};
-stub.onpointerdown=e=>{if(torn||e.button)return;stub.setPointerCapture(e.pointerId);stub.classList.remove('wait');stub.getAnimations().forEach(a=>a.cancel());pull={x:e.clientX,y:e.clientY,t:0,off:false,moved:false};tune.wake()};
-stub.onpointermove=e=>{
-  if(!pull)return;const dx=e.clientX-pull.x,dy=e.clientY-pull.y,way=Math.hypot(dx,dy);if(way>6)pull.moved=true;
-  if(!pull.off){const t=clamp(way/(stub.offsetWidth*.55));if(Math.floor(t*8)!==Math.floor(pull.t*8)){tune.rip(.1+t*.12);navigator.vibrate?.(6)}pull.t=t;stub.style.transform=lean(dx,dy,t);if(t>=1){pull.off=true;tune.rip(.5,.2);navigator.vibrate?.(25)}}
-  else stub.style.transform=`translate(${dx*.9}px,${dy*.9}px) rotate(${8+Math.sin(way/40)*5}deg)`;
+// ---- the ticket. It is paper: it gives way tooth by tooth, hangs on when you let go, and never tears the same way twice.
+const stub=$('stub'),ov=$('over'),og=ov.getContext('2d'),ROWS=42,CUT=87,NICK=3,LAST=ROWS/2-NICK;
+let pull=null,auto=null,tk=null,bits=[],inked=false,fine=1,focus=0,watcher=null;
+const leaf=(w,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=ROWS;onto(c.getContext('2d'),w,ROWS,fn);return c};
+const tint=(src,color)=>{const c=leaf(src.width,()=>{}),x=c.getContext('2d');x.drawImage(src,0,0);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,src.width,ROWS);return c};
+const band=i=>i<3||i>=39;
+function newTicket(){
+  let c=0;const cuts=Array.from({length:ROWS},()=>c=clamp(c+Math.floor(Math.random()*3)-1,-2,2)),was=S;S=main;
+  const body=leaf(92,()=>{front(92);cuts.forEach((c,i)=>{g.clearRect(CUT+c,i,9,1);box(CUT+c-1,i,1,1,band(i)?0xf3a596:0xfffcf4)})});
+  const part=leaf(44,()=>{counter(4,40);cuts.forEach((c,i)=>{box(0,i,5,1,band(i)?0xd9564b:0xf1e4cb);g.clearRect(0,i,4+c,1);box(4+c,i,1,1,band(i)?0xf3a596:0xfffcf4)})});S=was;
+  tk={body,part,bodyInk:tint(body,'#1a0807'),partInk:tint(part,'#1a0807'),partDim:tint(part,'#6b4426'),side:0,done:0,base:0,need:0,D:[],off:false,snapAt:NEVER,x:0,y:0,f:0,a:0,A:0,turn:0,px:0,py:0,fall:null,fly:null};bits=[];pull=auto=null;
+}
+// Every tooth has its own strength. They get tougher on the way and the last one holds the longest.
+function strengths(){tk.need=Math.max(stub.getBoundingClientRect().width*.85,72);let sum=0;const d=Array.from({length:LAST},(_,i)=>sum+=(.4+Math.random()*1.1)*(1+.5*i/LAST)*(i===LAST-1?3:1));tk.D=d.map(v=>v/sum*tk.need)}
+const spring=(k,to,stiff,damp,dt)=>{const v=k+'v';tk[v]=((tk[v]||0)+(to-tk[k])*stiff*dt)*Math.exp(-damp*dt);tk[k]+=tk[v]*dt};
+const kick=(k,v)=>tk[k+'v']=(tk[k+'v']||0)+v;
+const crumb=(x,y,z,n,vx,vy,wild)=>{for(let i=0;i<n;i++)bits.push({x,y,vx:vx+(Math.random()-.5)*wild,vy:vy+(Math.random()-.8)*wild,s:z*(.45+Math.random()*.6),c:Math.random()<.12?'#d9564b':Math.random()<.4?'#fffcf4':'#e2d2b0',a:Math.random()*6,w:(Math.random()-.5)*16})};
+
+// The left edge of the stub, row by row: straight where it still holds, curling away from the tear.
+const hinge=()=>tk.off?21:tk.side<0?ROWS-tk.done*2:(NICK+tk.done)*2;
+const lean=j=>tk.turn+(tk.side||1)*tk.A*(tk.side<0?j+.5:ROWS-j-.5)/ROWS;
+function spine(x,y,z){const h=hinge(),q=Array(ROWS+1);q[h]=[x,y];for(let j=h-1;j>=0;j--){const a=lean(j);q[j]=[q[j+1][0]+Math.sin(a)*z,q[j+1][1]-Math.cos(a)*z]}for(let j=h;j<ROWS;j++){const a=lean(j);q[j+1]=[q[j][0]-Math.sin(a)*z,q[j][1]+Math.cos(a)*z]}return q}
+const held=(q,gx,gy,z)=>{const j=clamp(Math.round(gy),0,ROWS-1),a=lean(j);return[q[j][0]+Math.cos(a)*gx*z,q[j][1]+Math.sin(a)*gx*z]};
+function strips(img,q,z,dx=0,dy=0,alpha=1,dim=null){
+  for(let j=0;j<ROWS;j++){const a=lean(j),c=Math.cos(a)*z*fine,s=Math.sin(a)*z*fine;og.globalAlpha=alpha;og.setTransform(c,s,-s,c,(q[j][0]+dx)*fine,(q[j][1]+dy)*fine);const h=Math.min(2,ROWS-j);og.drawImage(img,0,j,44,h,-4,0,44,h);if(dim){og.globalAlpha=Math.min(.34,Math.abs(a-lean(tk.side<0?0:ROWS-1))*.5);og.drawImage(dim,0,j,44,h,-4,0,44,h)}}
+  og.globalAlpha=1;
+}
+function tear(dt){
+  const show=!calm&&tk&&(!torn&&!spots[0].out||tk.fly||tk.fall||bits.length>0);
+  if(!show){if(inked){inked=false;og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,ov.width,ov.height)}return}
+  const r=$('ticket').getBoundingClientRect(),z=r.width/126,s=dt/1000;let dx=0,dy=0,strain=0;
+  if(auto){const q=clamp((now-auto.t0)/auto.ms);dx=(q<.35?q*.5:.175+(q-.35)*1.65)*tk.need*1.02;dy=dx*.3}
+  else if(pull){dx=pull.px-pull.x;dy=pull.py-pull.y}
+  const hold=pull||auto,way=Math.hypot(Math.max(dx,0),dy);
+  if(hold&&!tk.off){
+    if(!tk.side&&way>7){const lever=(pull?.gx??30)*dy-((pull?.gy??10)-21)*dx;tk.side=lever/way<-9?-1:1}
+    if(tk.side){
+      const goal=way+tk.base;let n=0;while(tk.done<LAST&&goal>=tk.D[tk.done]&&n<3){tk.done++;n++}
+      if(n)broke(n,r,z,dx/(way||1),dy/(way||1));
+      const from=tk.done?tk.D[tk.done-1]:0;if(tk.done<LAST)strain=clamp((goal-from)/(tk.D[tk.done]-from));else snap(r,z);
+    }
+  }
+  const p=tk.done/LAST,side=tk.side||1;let x,y;
+  if(!tk.off){
+    // Left alone it hangs by what is left, and lifts its corner now and then.
+    const wave=!hold&&p===0?Math.max(0,Math.sin(((now/1000)%3.6)*9))*((now/1000)%3.6<1.05?1:0)*.26:0,far=Math.min(26,way*.17);
+    spring('A',hold?.09+.44*p+.17*strain:.07+.3*p+wave,900,17,s);spring('a',hold?.34*p**3+.05*strain*p:.2*p**3,900,17,s);
+    spring('x',hold?dx/(way||1)*far:0,700,15,s);spring('y',hold?dy/(way||1)*far:0,700,15,s);spring('f',hold?side*.014*strain+dy*.00012:0,600,12,s);
+    if(tk.A>.62||tk.A<0){tk.A=clamp(tk.A,0,.62);tk.Av*=-.3}tk.turn=tk.f+side*tk.a;
+  }else{spring('x',0,260,7,s);spring('y',0,260,7,s);spring('f',0,240,6,s)}
+  // the big part
+  const cx=r.left+44*z+tk.x,cy=r.top+21*z+tk.y;let bx=cx,by=cy,bf=tk.f;
+  if(tk.fall){const q=(now-tk.fall)/1000;by+=-430*q+1500*q*q;bx-=70*q;bf-=1.5*q*q+.5*q;if(by-90*z>vh)tk.fall=null}
+  const at=(u,v)=>[bx+Math.cos(bf)*(u-44)*z-Math.sin(bf)*(v-21)*z,by+Math.sin(bf)*(u-44)*z+Math.cos(bf)*(v-21)*z];
+  const put=(img,ox=0,oy=0,al=1)=>{const c=Math.cos(bf)*z*fine,n=Math.sin(bf)*z*fine,[l,t]=at(0,0);og.globalAlpha=al;og.setTransform(c,n,-n,c,(l+ox)*fine,(t+oy)*fine);og.drawImage(img,0,0);og.globalAlpha=1};
+  // the stub: held by the ticket, then by your hand, then off to its corner
+  let zs=z,q;
+  if(!tk.off){[x,y]=at(CUT,hinge());q=spine(x,y,z);tk.px=q[21][0];tk.py=q[21][1]}
+  else if(tk.fly){
+    const f=tk.fly,k=clamp((now-f.t0)/640),e=k*k*(3-2*k),b=$('pin').getBoundingClientRect();zs=z*(1-.6*e);tk.turn=f.turn+e*Math.PI*2;tk.A=f.A*(1-e);
+    const mx=f.x+(b.x+b.width/2-f.x)*e,my=f.y+(b.y+b.height/2-f.y)*e-Math.sin(k*Math.PI)*34;q=spine(mx-Math.cos(tk.turn)*20*zs,my-Math.sin(tk.turn)*20*zs,zs);if(k>=1){const end=f.end;tk.fly=null;tk.gone=true;end()}
+  }else{
+    const gx=tk.grip[0],gy=tk.grip[1],hand=auto?[auto.x+dx+26,auto.y+dy]:[tk.hx,tk.hy];
+    spring('A',.03,420,5.5,s);const now0=held(spine(0,0,z),gx,gy,z);
+    spring('px',hand[0]-now0[0],1000,19,s);spring('py',hand[1]-now0[1],1000,19,s);spring('turn',clamp((tk.pxv||0)*.0005,-.5,.5)+.1*side,200,9,s);q=spine(tk.px,tk.py,z);
+  }
+  og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,ov.width,ov.height);og.imageSmoothingEnabled=false;inked=true;
+  const lift=z*(tk.off?2.2:.7+.9*p),stubNow=()=>{if(tk.gone)return;strips(tk.part,q,zs,0,0,1,tk.partDim)};
+  if(!tk.gone)strips(tk.partInk,q,zs,lift,lift*1.2,.34);
+  if(!torn||tk.fall){
+    put(tk.bodyInk,z*.7,z*.8,.34);if(!tk.off)stubNow();put(tk.body);
+    if(!tk.off){const c=Math.cos(bf)*z*fine,n=Math.sin(bf)*z*fine,[l,t]=at(0,0);og.setTransform(c,n,-n,c,l*fine,t*fine);for(let j=0;j<ROWS;j++){const open=j<(tk.side<0?NICK*2:hinge())||tk.side<0&&j>=hinge();if(open)continue;og.fillStyle=band(j)?'#d9564b':'#f1e4cb';og.fillRect(CUT-3,j,6,1.05);if(j%2){og.fillStyle='#a98a5c';og.fillRect(CUT,j,1,1)}}}
+  }
+  if(tk.off)stubNow();
+  for(const b of bits){b.vy+=880*s;b.vx*=Math.exp(-1.7*s);b.vy*=Math.exp(-1.9*s);b.a+=b.w*s;b.x+=(b.vx+Math.sin(b.a*.7)*34)*s;b.y+=b.vy*s;const c=Math.cos(b.a)*b.s*fine,n=Math.sin(b.a)*b.s*fine;og.setTransform(c,n,-n*.7,c*.7,b.x*fine,b.y*fine);og.fillStyle=b.c;og.fillRect(-.5,-.5,1,1)}
+  bits=bits.filter(b=>b.y<vh+20).slice(-140);og.setTransform(1,0,0,1,0,0);
+  tk.mid=q[21]?[q[21][0]+Math.cos(tk.turn)*20*z,q[21][1]+Math.sin(tk.turn)*20*z]:null;
+  tune.zip(0);
+}
+// Some teeth give way. A quick hand breaks more of them at once and the sounds run into one.
+function broke(n,r,z,ux,uy){
+  const h=clamp(hinge(),0,ROWS),x=r.left+CUT*z+tk.x,y=r.top+h*z+tk.y,p=tk.done/LAST;
+  crumb(x,y,z,n+(Math.random()<.5?1:0),ux*70+20,uy*40-60,150);
+  kick('A',1.2);kick('x',-ux*70*n+(Math.random()-.5)*110);kick('y',(Math.random()-.5)*130);kick('f',(Math.random()-.5)*.5);
+  tune.tooth(n,p);navigator.vibrate?.(4+n*3);
+}
+function snap(r,z){
+  if(tk.off)return;const g0=pull?[pull.gx,pull.gy]:[30,14],keep=spine(tk.px,tk.py,z);
+  tk.off=true;tk.snapAt=now;tk.grip=g0;tk.a=0;tk.pxv=tk.xv;tk.pyv=tk.yv;if(pull)[tk.hx,tk.hy]=[pull.px,pull.py];
+  kick('x',-330);kick('y',(Math.random()-.5)*120);kick('f',-2.6*(tk.side||1));kick('A',-7);kick('turn',5*(tk.side||1));
+  for(let j=0;j<ROWS;j+=3)crumb(r.left+CUT*z,r.top+j*z,z,1,90,-70,330);crumb(keep[21][0],keep[21][1],z,10,150,-120,420);
+  main.poked[watcher?.who??GA]=now;$('gate').classList.add('hush');tune.snap();navigator.vibrate?.(35);
+}
+const moved=e=>{if(!pull)return;pull.px=e.clientX;pull.py=e.clientY;if(Math.hypot(pull.px-pull.x,pull.py-pull.y)>6)pull.moved=true;if(tk.off)[tk.hx,tk.hy]=[pull.px,pull.py]};
+stub.onpointerdown=e=>{
+  if(torn||tk.off||auto||e.button)return;tune.wake();stub.setPointerCapture(e.pointerId);if(!tk.D.length)strengths();
+  const r=$('ticket').getBoundingClientRect(),z=r.width/126;pull={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,gx:clamp((e.clientX-r.left)/z-CUT,2,38),gy:clamp((e.clientY-r.top)/z,1,41),moved:false};
+  tk.base=tk.done?Math.max(0,tk.D[tk.done-1]-8):0;
 };
-stub.onpointerup=()=>{if(!pull)return;const p=pull;pull=null;if(p.off){tune.wake();board()}else if(p.moved){stub.dataset.held=1;const from=stub.style.transform;stub.style.transform='';stub.animate([{transform:from},{transform:'rotate(-3deg)',offset:.6},{transform:'none'}],{duration:260});$('hint').textContent='A bit harder. Pull until it comes off.';setTimeout(()=>delete stub.dataset.held,0)}};
-stub.onpointercancel=()=>{pull=null;stub.style.transform=''};
-stub.onclick=async()=>{
-  if(torn||stub.dataset.held||stub.dataset.busy)return;stub.dataset.busy=1;tune.wake();const done=copy(OS[os].get);
-  if(!calm){stub.style.transformOrigin='0 100%';[0,90,180,260].forEach(t=>setTimeout(()=>tune.rip(.2),t));await stub.animate([{transform:'none'},{transform:'rotate(17deg)'}],{duration:380,easing:'steps(6)',fill:'forwards'}).finished;tune.rip(.5,.2)}
-  delete stub.dataset.busy;board(done);
+stub.onpointermove=moved;
+const letGo=()=>{
+  if(!pull)return;const p=pull;if(!p.moved){pull=null;return}
+  stub.dataset.held=1;setTimeout(()=>delete stub.dataset.held,0);
+  if(calm){pull=null;if(Math.hypot(p.px-p.x,p.py-p.y)>30)board();return}
+  if(!tk.off){pull=null;$('hint').textContent=tk.done?'It is still hanging on. Pull again.':'A bit further. Pull until it tears.';return}
+  // It is off. A breath, the light on the piece in your hand, and only then the curtain.
+  const quiet=!tune.live();tune.wake();const done=copy(OS[os].get);if(quiet)setTimeout(()=>tune.snap(),30);pull=null;setTimeout(()=>board(done),Math.max(quiet?260:0,430-(now-tk.snapAt)));
+};
+stub.onpointerup=letGo;stub.onpointercancel=()=>{if(tk.off)letGo();else pull=null};
+stub.onclick=()=>{
+  if(torn||tk.off||auto||stub.dataset.held)return;tune.wake();const done=copy(OS[os].get);if(calm){board(done);return}
+  if(!tk.D.length)strengths();const r=stub.getBoundingClientRect();tk.base=tk.done?tk.D[tk.done-1]:0;tk.side=tk.side||1;auto={t0:now,ms:680,x:r.left+r.width*.8,y:r.top+r.height*.3};
+  const wait=()=>tk.off?setTimeout(()=>board(done),430):setTimeout(wait,30);wait();
 };
 async function board(done=copy(OS[os].get)){
-  if(torn)return;torn=true;opened=now;tune.start();
-  $('pin').style.visibility='visible';const a=stub.getBoundingClientRect(),b=$('pin').getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(stub).transform);
-  const end=async()=>{stub.style.visibility='hidden';$('pin').classList.remove('pop');void $('pin').offsetWidth;$('pin').classList.add('pop');tune.thud();toast(await done?copied():'Your browser would not copy. Press the stub up here for the line.')};
-  if(calm){$('ticket').style.visibility='hidden';end()}else{
-    $('body').animate([{transform:'none'},{transform:'translateY(6px) rotate(1deg)',offset:.2},{transform:`translateY(${-vh}px) rotate(-9deg)`}],{duration:900,easing:'ease-in',fill:'forwards'});
-    stub.animate([{transform:m.toString()},{transform:`translate(${m.e+b.x+b.width/2-a.x-a.width/2}px,${m.f+b.y+b.height/2-a.y-a.height/2}px) rotate(350deg) scale(.45)`}],{duration:700,easing:'cubic-bezier(.5,0,.7,1)',fill:'forwards'}).finished.then(end,()=>{});
-  }
-  $('hint').textContent='You are on. Press Drive, or just scroll.';
-  if(calm)render();
+  if(torn)return;torn=true;opened=now;tune.start();tune.burst();$('gate').classList.remove('hush');
+  const end=async()=>{stub.style.visibility='hidden';$('pin').style.visibility='visible';$('pin').classList.remove('pop');void $('pin').offsetWidth;$('pin').classList.add('pop');tune.thud();toast(await done?copied():'Your browser would not copy. Press the stub up here for the line.')};
+  if(calm||!tk.off){$('ticket').style.visibility='hidden';end()}else{const m=tk.mid;tk.fly={t0:now,x:m[0],y:m[1],turn:tk.turn,A:tk.A,end};tk.fall=now;auto=null}
+  $('hint').textContent='You are on. Press Drive, or just scroll.';if(calm)render();
 }
 
 // ---- the band gets on
@@ -449,7 +560,7 @@ function tell(){
   $('back').hidden=!left.length;if(left.length){const w=left[left.length-1];$('back').textContent=`Go back for the ${NAMES[w][0]}`;$('back').onclick=()=>driveTo(RIDERS.indexOf(w))}
   $('stamped').setAttribute('aria-label',`Your ticket, number ${no}, with ${n} of 4 stamps`);fit();
 }
-function again(){for(const w in got)delete got[w];tune.stop();torn=false;opened=NEVER;trip=null;ended=false;main.cheer=NEVER;fresh();for(const el of[stub,$('body')]){el.getAnimations().forEach(a=>a.cancel());el.style.transform=el.style.visibility=''}$('ticket').style.visibility='';stub.classList.add('wait');$('hint').textContent='A new ticket. Pull the stub off to get on again.';tell();cur=0;scrollTo(0,0);stub.focus({preventScroll:true});if(calm)render()}
+function again(){for(const w in got)delete got[w];tune.stop();torn=false;opened=NEVER;trip=null;ended=false;main.cheer=NEVER;fresh();newTicket();stub.style.visibility=$('ticket').style.visibility='';$('hint').textContent='A new ticket. Pull the stub off to get on again.';tell();cur=0;scrollTo(0,0);stub.focus({preventScroll:true});if(calm)render()}
 const fresh=()=>no=1000+Math.floor(Math.random()*9000);
 $('next').onclick=()=>$('next').textContent==='Ride again'?again():driveTo(nextStop());
 $('sound').onclick=()=>{tune.hush(!tune.off);$('sound').textContent=tune.off?'Sound off':'Sound on'};
@@ -472,12 +583,15 @@ addEventListener('pointermove',e=>{lamp=[e.clientX,e.clientY];if(e.target===show
 function stampAt(x,y,who){const c=who==null?0xcbb488:[0x9c3a38,0x1c4f4b,0x2f4f7a,0x5a3018][SEAT.indexOf(who)];for(let a=0;a<44;a++){const t=a/44*Math.PI*2;if(who!=null||a%4<2)box(x+R(Math.cos(t)*7.4),y+R(Math.sin(t)*7.4),1,1,c)}if(who!=null){for(let j=-6;j<7;j++){const h=Math.floor(Math.sqrt(43-j*j));box(x-h,y+j,h*2+1,1,c)}WHOLE[who].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')box(x-5+i,y-4+j,1,1,COLORS[who][ch])}))}}
 function sheet(id,w,fn){const c=$(id),z=id==='stamped'?st:t;c.width=w;c.height=45;c.style.width=w*z+'px';c.style.height=45*z+'px';onto(c.getContext('2d'),w,45,fn)}
 let t=5,st=4;
-function bare1(){box(0,0,88,42,0xf1e4cb);box(0,0,88,3,0xd9564b);box(0,39,88,3,0xd9564b);g.clearRect(0,17,3,8);for(let i=0;i<42;i++)if((i>>1)%2)g.clearRect(87,i,1,1);else box(87,i,1,1,0xb99a6c);word(SMALL,8,6,2,()=>0x9c3a38,0xd8c6a4)}
+const teeth=()=>{for(let i=0;i<42;i++)if((i>>1)%2)g.clearRect(87,i,1,1);else box(87,i,1,1,0xb99a6c)};
+const blank=(x,w)=>{box(x,0,w,42,0xf1e4cb);box(x,0,w,3,0xd9564b);box(x,39,w,3,0xd9564b)};
+function plain(w){blank(0,w);g.clearRect(0,17,3,8);word(SMALL,8,6,2,()=>0x9c3a38,0xd8c6a4)}
+function front(w){plain(w);const keep=[...main.poked];main.poked.fill(NEVER);art(WHOLE[COC].map(r=>r.replaceAll('M','B')),COC,70,10);main.poked.splice(0,6,...keep);box(68,18,14,1,0xc9b48c);print('SIX ANIMALS, LIVE',8,25,0x5a3018);print('IN YOUR TERMINAL',8,32,0x5a3018)}
+function counter(x,w){blank(x,w);g.clearRect(x+36,17,4,8);print('ADMIT',x+10,7,0x9c3a38);print('ONE',x+14,14,0x9c3a38);for(let i=0;i<20;i++)if(hash(i+3)>.42)box(x+9+i,22,1,8,0x15110e);print('NO '+no,x+6,32,0x5a3018)}
 function paper(){
   const was=S;S=main;
-  sheet('body',90,()=>{bare1();const keep=[...Array(6)].map((_,i)=>main.poked[i]);main.poked.fill(NEVER);art(WHOLE[COC].map(r=>r.replaceAll('M','B')),COC,70,10);main.poked.splice(0,6,...keep);box(68,18,14,1,0xc9b48c);print('SIX ANIMALS, LIVE',8,25,0x5a3018);print('IN YOUR TERMINAL',8,32,0x5a3018)});
-  sheet('torn',40,()=>{box(0,0,39,42,0xf1e4cb);box(0,0,39,3,0xd9564b);box(0,39,39,3,0xd9564b);g.clearRect(36,17,3,8);for(let i=0;i<42;i++)if((i>>1)%2)box(0,i,1,1,0xb99a6c);else g.clearRect(0,i,1,1);print('ADMIT',10,7,0x9c3a38);print('ONE',14,14,0x9c3a38);for(let i=0;i<20;i++)if(hash(i+3)>.42)box(9+i,22,1,8,0x15110e);print('NO '+no,6,32,0x5a3018)});
-  sheet('stamped',89,()=>{bare1();const now=new Date,two=n=>String(n).padStart(2,'0');print('NO '+no,54,8,0x5a3018);print(two(now.getDate())+'.'+two(now.getMonth()+1)+'.'+two(now.getFullYear()%100),54,15,0x5a3018);RIDERS.slice(1).forEach((w,i)=>stampAt(17+i*18,30,aboard(w)?w:null))});
+  sheet('body',90,()=>{front(88);teeth()});sheet('torn',40,()=>{counter(0,39);for(let i=0;i<42;i++)if((i>>1)%2)box(0,i,1,1,0xb99a6c);else g.clearRect(0,i,1,1)});
+  sheet('stamped',89,()=>{plain(88);teeth();const now=new Date,two=n=>String(n).padStart(2,'0');print('NO '+no,54,8,0x5a3018);print(two(now.getDate())+'.'+two(now.getMonth()+1)+'.'+two(now.getFullYear()%100),54,15,0x5a3018);RIDERS.slice(1).forEach((w,i)=>stampAt(17+i*18,30,aboard(w)?w:null))});
   $('stub').style.left=87*t+'px';$('ticket').style.width=126*t+'px';$('body').style.marginRight=0;S=was;
 }
 const lk=$('look'),lg=lk.getContext('2d');
@@ -489,6 +603,7 @@ function fit(){
   const box=$('world').getBoundingClientRect();vw=document.documentElement.clientWidth;vh=box.height;
   const short=vh<480&&vw>560;document.documentElement.classList.toggle('short',short);size=short?2:Math.max(1,Math.floor(Math.min(vw/112,vh/125,9)));wide=Math.ceil(vw/size);tall=Math.ceil(vh/size);up=tall-30-Math.max(11,Math.ceil((short?48:64)/size));gap=R(Math.max(wide*1.5,250));vanAt=wide<150?5:R(wide*.22);
   show.width=wide;show.height=tall;show.style.width=wide*size+'px';show.style.height=tall*size+'px';
+  fine=Math.min(devicePixelRatio||1,2);ov.width=Math.round(vw*fine);ov.height=Math.round(vh*fine);ov.style.width=vw+'px';ov.style.height=vh+'px';inked=false;
   $('track').style.height=(STOPS[5].to+1)*vh+'px';
   const foot=(up-1)*size-10,high=short?8:vw<760?66:62,aside=2*($('bar').offsetWidth+36),dpr=devicePixelRatio||1;let room=foot-high;$('toast').style.top=$('bar').offsetTop+$('bar').offsetHeight+10+'px';
   t=Math.floor(Math.min(vw*.93/126,room*.5/45,6)*dpr)/dpr;st=short?2:Math.floor(Math.min(vw<760?vw*.62/88:4.4,room*.3/42)*dpr)/dpr;paper();
@@ -503,10 +618,11 @@ function loop(ms){
   requestAnimationFrame(loop);const dt=Math.min(100,ms-was);was=ms;if(!calm)now=ms+9000;
   if(trip){const q=clamp((ms-trip.t0)/trip.ms);cur=trip.a+(trip.b-trip.a)*q;scrollTo(0,cur*vh);if(q>=1){const k=trip.k;trip=null;cur=pos(k)/vh;scrollTo(0,pos(k))}}
   else{const to=scrollY/vh;cur=calm||Math.abs(to-cur)<.0005?to:cur+(to-cur)*(1-Math.exp(-dt/90))}
-  if(!calm&&!torn){const to=[lamp[0]/size,lamp[1]/size];spot=[spot[0]+(to[0]-spot[0])*.12,spot[1]+(to[1]-spot[1])*.12]}
-  if(cur!==shown||!calm&&ms-beatAt>(torn||cur>.4?48:32)){beatAt=ms;render()}
+  tear(Math.min(dt,34));focus+=((tk.off&&!torn?1:0)-focus)*(1-Math.exp(-dt/60));
+  if(!calm&&!torn){const aim=tk.off&&tk.mid||lamp,k=1-Math.exp(-dt/(tk.off?45:120)),to=[aim[0]/size,aim[1]/size];spot=[spot[0]+(to[0]-spot[0])*k,spot[1]+(to[1]-spot[1])*k]}
+  if(cur!==shown||!calm&&ms-beatAt>(torn&&ago(opened)>1500||cur>.4?48:pull||auto||tk.off?15:32)){beatAt=ms;render()}
 }
-history.scrollRestoration='manual';fresh();pick();tell();lamp=[vw/2,(logo+20)*size];spot=[wide/2,logo+20];render();requestAnimationFrame(loop);
+history.scrollRestoration='manual';document.documentElement.classList.toggle('live',!calm);fresh();newTicket();pick();tell();lamp=[vw/2,(logo+20)*size];spot=[wide/2,logo+20];render();requestAnimationFrame(loop);
 let last=[vw,vh];new ResizeObserver(()=>{const w=document.documentElement.clientWidth,h=$('world').getBoundingClientRect().height;if(w!==last[0]||h!==last[1]){const s=cur;last=[w,h];fit();trip=null;scrollTo(0,s*vh);render()}}).observe($('world'));
 document.fonts?.ready.then(()=>{fit();render()});$('cinema').querySelector('img').addEventListener('load',()=>{fit();render()},{once:true});
 }
