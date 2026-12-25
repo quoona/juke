@@ -68,7 +68,8 @@ public partial class App
     {
         spots.Clear();
         const int w = 58;
-        var h = Help.Length + 5;
+        var covers = Screen.Takes != Screen.Art.None ? "" : Mac.On ? "Covers show in iTerm2, Ghostty, Kitty and WezTerm" : "Covers show in Windows Terminal 1.22 or newer";
+        var h = Help.Length + (covers == "" ? 5 : 7);
         // Beside the album art: nothing may lie on that. The looks where there is no such place leave the art out.
         var (x, y) = (Math.Max(31, (W - w) / 2), (H - h) / 2);
         Block(x - 1, y * 2 - 1, w + 2, h * 2 + 2, theme.Bg);
@@ -77,6 +78,7 @@ public partial class App
         Text(x + 4, y + 1, "All keys", theme.Text, true);
         Right(x + w - 4, y + 1, "any key closes this", theme.Dim);
         for (var i = 0; i < Help.Length; i++) { Text(x + 4, y + 3 + i, Help[i].Keys, theme.Accent); Text(x + 21, y + 3 + i, Help[i].Words, theme.Text); }
+        Text(x + 4, y + 4 + Help.Length, covers, theme.Dim);
     }
 
     // ---- setup

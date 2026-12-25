@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Juke;
 
@@ -11,9 +13,10 @@ public class Screen
     record struct Cell(int Ch, int Fg, int Bg, bool Bold);
     record struct Picture(int X, int Y, int Columns, int Rows, byte[] Code);
 
-    // How this terminal takes pictures, if it does.
+    // How this terminal takes pictures, if it does. On Windows it is asked once, when the screen opens.
     public enum Art { None, Sixel, Iterm, Kitty }
-    public static readonly Art Takes = !Mac.On ? Art.Sixel
+    static bool asked = Mac.On;
+    public static Art Takes { get; private set; } = !Mac.On ? Art.None
         : Environment.GetEnvironmentVariable("TERM_PROGRAM") is "iTerm.app" or "WezTerm" ? Art.Iterm
         : Environment.GetEnvironmentVariable("TERM") is "xterm-kitty" or "xterm-ghostty" ? Art.Kitty : Art.None;
     // Older versions of the Terminal of macOS only know 256 colours.
@@ -53,6 +56,29 @@ public class Screen
         // Ctrl+C is a key like any other, without 1.
         if (GetConsoleMode(input, out inputMode)) SetConsoleMode(input, inputMode & ~0x41u | 0x90);
         Send("\x1b[?1049h\x1b[r\x1b[?25l");
+        if (!asked) (asked, Takes) = (true, TakesSixels() ? Art.Sixel : Art.None);
+    }
+
+    // Asks the terminal what it can do: a 4 in the answer stands for pictures. The console of Windows itself answers without one, and leaves pictures out.
+    // The answer comes in as keys. What was typed meanwhile goes back in line, and who says nothing takes no pictures.
+    static bool TakesSixels()
+    {
+        Send("\x1b[c");
+        var (typed, words) = (new List<InputEvent>(), "");
+        var answer = Match.Empty;
+        for (var clock = Stopwatch.StartNew(); !answer.Success && clock.ElapsedMilliseconds < 1500 && PeekConsoleInputW(input, out _, 1, out var count);)
+        {
+            if (count == 0) { Thread.Sleep(2); continue; }
+            ReadConsoleInputW(input, out var next, 1, out _);
+            // Shift, Ctrl and Alt alone are 16 to 18.
+            if (next.Type != 1 || next.Down == 0 || next.Key is >= 16 and <= 18) continue;
+            typed.Add(next);
+            words += next.Ch;
+            answer = Regex.Match(words, @"\x1b\[\?([\d;]*)c$");
+        }
+        typed.RemoveRange(typed.Count - answer.Length, answer.Length);
+        if (typed.Count > 0) WriteConsoleInputW(input, [.. typed], (uint)typed.Count, out _);
+        return answer.Groups[1].Value.Split(';').Contains("4");
     }
 
     public static void Close()
@@ -307,6 +333,7 @@ public class Screen
     [DllImport("kernel32.dll")] static extern bool SetConsoleMode(nint handle, uint mode);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool PeekConsoleInputW(nint handle, out InputEvent next, uint length, out uint count);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool ReadConsoleInputW(nint handle, out InputEvent next, uint length, out uint count);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool WriteConsoleInputW(nint handle, InputEvent[] events, uint length, out uint count);
 
     // INPUT_RECORD: Type 1 is a key, 2 is the mouse.
     [StructLayout(LayoutKind.Explicit, Size = 20, CharSet = CharSet.Unicode)]

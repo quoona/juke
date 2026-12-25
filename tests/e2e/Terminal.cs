@@ -29,13 +29,17 @@ public sealed class Terminal : IDisposable
     public string Console { get { lock (gate) return console2.ToString(); } }
     readonly Decoder utf8 = Encoding.UTF8.GetDecoder();
 
-    public Terminal(string program, string argument, int w, int h)
+    // What it says when it is asked what it can do. The 4 stands for pictures.
+    public const string Pictures = "\x1b[?61;4;6;22c", NoPictures = "\x1b[?61;6;7;14;22;42c";
+    readonly string answer;
+
+    public Terminal(string program, string argument, int w, int h, string answer = Pictures)
     {
-        (W, H, cells) = (w, h, new Cell[w * h]);
+        (W, H, cells, this.answer) = (w, h, new Cell[w * h], answer);
         Array.Fill(cells, new Cell(" ", 0, 0, false, null));
         if (!OperatingSystem.IsWindows())
         {
-            foreach (var (what, value) in new[] { ("TERM", "xterm-256color"), ("TERM_PROGRAM", "iTerm.app"), ("COLORTERM", "truecolor") }) Environment.SetEnvironmentVariable(what, value);
+            foreach (var (what, value) in new[] { ("TERM", "xterm-256color"), ("TERM_PROGRAM", answer == Pictures ? "iTerm.app" : "Apple_Terminal"), ("COLORTERM", "truecolor") }) Environment.SetEnvironmentVariable(what, value);
             (App, file) = Pty.Start(program, argument, w, h);
             keys = new FileStream(new SafeFileHandle(file, false), FileAccess.Write, 0);
             var both = new FileStream(new SafeFileHandle(file, true), FileAccess.Read, 0);
@@ -100,7 +104,11 @@ public sealed class Terminal : IDisposable
         }) { IsBackground = true }.Start();
     }
 
-    public void Type(string text) { keys.Write(Encoding.UTF8.GetBytes(text)); keys.Flush(); }
+    void Send(string text) { keys.Write(Encoding.UTF8.GetBytes(text)); keys.Flush(); }
+    // One key as Windows Terminal sends it: virtual key, scan code, letter, down, state, times.
+    static string Pressed(int key, char ch) => $"\x1b[{key};0;{(int)ch};1;0;1_";
+    // Having seen such a key, the console waits for more after an Esc alone.
+    public void Type(string text) => Send(text == "\x1b" && OperatingSystem.IsWindows() ? Pressed(27, '\x1b') : text);
     public void Resize(int w, int h)
     {
         lock (gate) { (W, H, cells, x, y) = (w, h, new Cell[w * h], Math.Min(x, w - 1), Math.Min(y, h - 1)); Array.Fill(cells, new Cell(" ", 0, 0, false, null)); }
@@ -209,6 +217,8 @@ public sealed class Terminal : IDisposable
         int N(int i, int none) => i < n.Length && n[i] > 0 ? n[i] : none;
         switch (kind)
         {
+            // The console of Windows keeps an answer to itself, so there it goes in key by key.
+            case 'c': Send(OperatingSystem.IsWindows() ? string.Concat(answer.Select(ch => Pressed(ch == '\r' ? 13 : 0, ch))) : answer); break;
             case 'H': (y, x) = (Math.Min(H, N(0, 1)) - 1, Math.Min(W, N(1, 1)) - 1); break;
             case 'A': y = Math.Max(0, y - N(0, 1)); break;
             case 'B': y = Math.Min(H - 1, y + N(0, 1)); break;
@@ -270,6 +280,12 @@ public sealed class Terminal : IDisposable
             }
         var picture = new Bitmap(w, h, pixels!);
         for (var r = 0; r * 20 < h; r++) for (var c = 0; c * 10 < w; c++) if (y + r < H && x + c < W) cells[(y + r) * W + x + c] = new Cell("", 0, 0, false, new Tile(picture, c, r));
+    }
+
+    // What a part of the screen looks like, to compare.
+    public string Look(int fromX, int fromY, int columns, int rows)
+    {
+        lock (gate) return string.Join('|', Enumerable.Range(0, rows).SelectMany(r => cells.Skip((fromY + r) * W + fromX).Take(columns)).Select(c => $"{c.Ch}{c.Fg:x}{c.Bg:x}"));
     }
 
     // How much of the picture's area is there, 1 when nothing was drawn over it.

@@ -72,6 +72,8 @@ Shown on Windows, a Mac differs a little. The key and the client ID of your app 
 | **Windows** | Windows 11, or Windows 10 with Windows Terminal. 64-bit Intel or AMD. Album art needs Windows Terminal 1.22 or newer. |
 | **Mac** | Apple Silicon (M1 or newer) and macOS 13 or newer. Album art shows in iTerm2, Ghostty, Kitty and WezTerm, not in the Terminal of macOS. |
 
+**No album art?** Then your terminal does not take pictures, like the old console window of Windows or the Terminal of macOS. juke notices, and draws a sleeve of its own for each album. `O` opens the song in Spotify, with the real cover. To see the covers in juke, start it in Windows Terminal, or on a Mac in iTerm2, Ghostty, Kitty or WezTerm.
+
 ## Three looks
 
 `T` goes from one to the next while the music plays.
@@ -87,7 +89,7 @@ The crew has something to do when things happen: a new song, a like, shuffle, a 
 
 - **Plays** your playlists, liked songs, albums and what you search for, with shuffle, repeat and a queue
 - **Moves** the music between your computer, phone and speakers
-- **Shows** the real album art, untouched, in terminals that can draw pictures
+- **Shows** the real album art, untouched, in terminals that can draw pictures. Elsewhere each album gets a sleeve with one of the crew on it
 - **Takes a coffee break** if you work in rounds: 25 minutes of music and 5 of coffee, or 50 and 10, then it goes on by itself
 - **Keeps working** when the Web API does not answer: play, pause, next and volume go straight to the player
 - **Stays small**: juke and Soloist took about 160 MB together while playing, the Spotify app about 1 GB on the same Windows laptop. A Windows Terminal window opened only for juke adds about 170 MB.

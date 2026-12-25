@@ -78,7 +78,7 @@ class Checks(string[] args)
     void Click(int x, int y, int times = 1) { for (var i = 0; i < times; i++) Key($"\x1b[<0;{x + 1};{y + 1}M\x1b[<0;{x + 1};{y + 1}m", 40); }
     const string Up = "\x1b[A", Down = "\x1b[B", RightKey = "\x1b[C", LeftKey = "\x1b[D", Enter = "\r", Esc = "\x1b";
 
-    void Open(int w = 124, int h = 36) => term = new Terminal(app, "here", w, h);
+    void Open(int w = 124, int h = 36, string answer = Terminal.Pictures) => term = new Terminal(app, "here", w, h, answer);
 
     void PutSoloist()
     {
@@ -135,6 +135,7 @@ class Checks(string[] args)
                 case "elsewhere": Elsewhere(); break;
                 case "troubles": Troubles(); break;
                 case "stage" or "sunrise" or "nightdrive": Look(part); break;
+                case "plain": Plain(); break;
                 case "crew": Crew(); break;
                 case "hours": Hours(); break;
                 case "settings": Menu(); break;
@@ -175,11 +176,35 @@ class Checks(string[] args)
             WriteSettings(args[0] is "sunrise" or "nightdrive" ? args[0] : "pandan");
             File.WriteAllBytes(Path.Combine(data, "signin.bin"), Terminal.Lock("refresh"));
         }
-        Open();
+        Open(answer: args[0] == "plain" ? Terminal.NoPictures : Terminal.Pictures);
         if (args[0] == "first") return;
         Ok(Until(() => term.Titles.Any(t => t.Contains("Nothing playing yet")), 10000), "the window opens");
         Thread.Sleep(500);
         if (args[0] != "rough") Key(LeftKey); // To up next.
+    }
+
+    // A terminal that takes no pictures: juke draws a sleeve itself, and says where the real cover is.
+    void Plain()
+    {
+        const string note = "[O] see the cover";
+        string Sleeve() { var (x, y) = term.Find(note); return x < 0 ? "" : term.Look(x - 2, y - 10, 22, 10); }
+        void Start(int song) { world.Start(world.Mixes[0], song, "juke", true, 30_000); See(world.Songs[song].Title); Thread.Sleep(1500); See(note); }
+        Start(4); var first = Sleeve(); Shot("plain-stage");
+        See("Spotify"); Ok(term.Images == 0, "no picture is sent");
+        Start(1); Ok(Sleeve() != first, "another album, another sleeve"); Start(4); Ok(Sleeve() == first, "an album keeps its sleeve");
+        Key("o"); Ok(Until(() => Opened("https://open.spotify.com/track/" + world.Songs[4].Id)), "O opens the song, with its cover");
+        Key("?", 200); See("All keys"); See(Windows ? "Covers show in Windows Terminal 1.22 or newer" : "Covers show in iTerm2, Ghostty, Kitty and WezTerm"); Shot("plain-help"); Key("?", 200);
+        foreach (var look in new[] { "sunrise", "nightdrive", "stage" })
+        {
+            Key("t", 900); See(note); See("Spotify"); if (look != "stage") Shot("plain-" + look);
+            foreach (var (w, h) in new[] { (96, 30), (110, 30), (150, 45), (124, 36) }) { term.Resize(w, h); Thread.Sleep(500); See("[O] "); See("cover"); if (w != 124) Shot($"plain-{look}-{w}"); }
+            Key("m", 700); See("cover"); Shot($"plain-{look}-alone"); Key("m", 700);
+        }
+        Ok(term.Images == 0, "still no picture");
+        if (!Windows) return; // There juke goes by the name of the terminal and asks nothing.
+        Key("q"); Ok(Until(() => term.App.HasExited), "Q closes it"); term.Dispose(); Open(answer: ""); See(note, 12_000); Ok(term.Images == 0, "one that says nothing gets no pictures");
+        Key("q"); Ok(Until(() => term.App.HasExited), "and closes"); term.Dispose(); File.Delete(Path.Combine(folder, "data", "settings.json"));
+        Open(answer: "\r" + Terminal.NoPictures); Ok(Until(() => term.All.Length > 500 && !term.Has("Two small things"), 6000), "a key typed before the answer counts"); Shot("plain-early");
     }
 
     void Setup()
