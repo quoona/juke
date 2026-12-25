@@ -88,7 +88,7 @@ public partial class App
     const int KeyRows = 6; // The strip where Soloist asks for its key.
 
     // Two things to do, then there is music. The app at Spotify is offered after that, and by the tabs that need it.
-    static readonly string[] Things = ["The key", "One tap"];
+    static readonly string[] Things = ["The key", "Your Spotify"];
 
     // While the player starts, the page stays where it was.
     int playerPage = 1;
@@ -97,7 +97,6 @@ public partial class App
         Scene.Welcome => 0, Scene.Offer => 3, Scene.Login => 4,
         _ => playerPage = soloist.Health switch { Health.Missing or Health.Expired or Health.NoKey => 1, Health.Unpaired or Health.Ready => 2, _ => playerPage }
     };
-    bool Helping => helping ?? now - tapSince > 30_000;
 
     int left, top; // Where the words of the setup start.
 
@@ -174,7 +173,7 @@ public partial class App
     void WelcomePage()
     {
         Heading("Two small things, then music", "juke is the remote. Spotify's own player makes the sound, and Spotify wants", "two things from you before it plays. Only this once.");
-        (string What, string Why)[] things = [("A key", "lets the player run on your Premium account"), ("One tap", "tells the player whose Spotify it is")];
+        (string What, string Why)[] things = [("A key", "lets the player run on your Premium account"), ("Your Spotify", "tells the player whose music to play")];
         for (var i = 0; i < 2; i++)
         {
             Text(left, top + 4 + i * 2, (i + 1).ToString(), theme.Accent);
@@ -185,7 +184,7 @@ public partial class App
         Text(left + 19, top + 8, "your playlists, likes and search, when you want them", theme.Dim);
         Text(left, top + 11, "Have ready", theme.Warn);
         Text(left + 19, top + 11, "Spotify Premium", theme.Text);
-        Text(left + 19, top + 12, "Spotify on your phone, on the same Wi-Fi as this computer", theme.Text);
+        Text(left + 19, top + 12, Store.HasSpotify ? "Spotify on this computer, where you are signed in" : "Spotify on your phone, on the same Wi-Fi as this computer", theme.Text);
         Status(("Press Enter to start.", theme.Accent, "juke gets the player from Spotify meanwhile, about 10 MB."));
         Bar("Enter start    Q quit", false);
     }
@@ -267,33 +266,82 @@ public partial class App
 
     static readonly string[] DevicesIcon = ["TTTTTTTT...", "T......T...", "T...TTTTTTT", "T...T.....T", "T...T.TTT.T", "TTT.T.T.T.T", "....T.TTT.T", ".TT.TTTTTTT"];
 
+    // Where juke is picked: in Spotify on this computer if it is here, else on the phone. P changes that.
+    bool byPhone;
+    bool Here => Store.HasSpotify && !byPhone;
+
     void TapPage(bool room)
     {
-        var found = soloist.Health == Health.Ready;
-        Heading("Show the player who you are", "The player has no window, so it cannot ask you to sign in.", "A Spotify app where you are signed in already does that: one tap, once.", "After that you can put the phone away, the player remembers you.");
-        if (Helping && !found)
+        var (found, x) = (soloist.Health == Health.Ready, left + 46);
+        if (Here) Heading("Spotify is on this computer, use that", "No phone needed. Only this once.");
+        else Heading("On your phone, open Spotify", "Same Wi-Fi as this computer. Only this once.");
+        string[] steps = Here ? ["Press Enter, Spotify opens", "Play any song", "Click this icon, bottom right", "Click juke"] : ["Play any song", "Tap this icon, at the bottom", "Tap juke"];
+        for (var i = 0; i < steps.Length; i++)
         {
-            Text(left, top + 5, "juke is not in the list?", theme.Warn, true);
-            string[] help = ["Same Wi-Fi? A guest Wi-Fi often keeps devices apart", "VPN on? Turn it off for a moment, phone and computer", Mac.On ? "A firewall on this Mac? Let the player through" : "Windows asked about a firewall? Allow private networks", "Still nothing? Press K and paste the key again"];
-            for (var i = 0; i < help.Length; i++) { Text(left, top + 7 + i, "·", theme.Warn); Text(left + 3, top + 7 + i, help[i], theme.Text); }
+            // The icon is the step that people miss, so it is lit from the start. The steps never go away.
+            var (y, lit) = (top + 4 + i * 2, !found && i == steps.Length - 2);
+            Text(left, y, found ? "✓" : (i + 1).ToString(), lit ? theme.Warn : theme.Accent, lit);
+            Text(left + 3, y, steps[i], found ? theme.Dim : lit ? theme.Warn : theme.Text, lit);
+            if (lit) Text(left + 4 + steps[i].Length, y, new string('─', 39 - steps[i].Length) + "→", theme.Warn);
         }
-        else
+        if (helping && !found)
         {
-            string[] steps = ["Phone on the same Wi-Fi as this computer", "Open Spotify there and play any song", "Tap the devices icon, next to the song", "Tap juke in the list"];
-            for (var i = 0; i < steps.Length; i++) { Text(left, top + 5 + i, found ? "✓" : (i + 1).ToString(), theme.Accent); Text(left + 3, top + 5 + i, steps[i], found ? theme.Dim : theme.Text); }
-            Text(left, top + 11, "No phone? Spotify on a tablet or another computer works too.", theme.Dim);
+            string[] help = Here ? ["Grey? Close Spotify and open it again", "In the browser? It has to be the app", "VPN or firewall? Let soloist through"]
+                : ["Guest Wi-Fi often keeps devices apart", "VPN on? Turn it off for a moment", "iPhone? Settings: allow local network", "A firewall asks? Let soloist through", "No phone? A tablet or another computer"];
+            var y = top + (Here ? 12 : 10);
+            Text(left, y, "juke is not there?", theme.Warn, true);
+            for (var i = 0; i < help.Length; i++) { Text(left, y + 1 + i, "·", theme.Warn); Text(left + 3, y + 1 + i, help[i], theme.Text); }
         }
-        if (room)
+        if (Here) ThisScreen(x, Math.Min(42, W - x - 1)); else Phones(x, room);
+        Status(PlayerState(), 17);
+        Bar(soloist.Health switch
         {
-            // A phone, and large beside it the icon to look for.
-            var (x, py, off) = (left + 62, (top + 5) * 2, Mix(theme.Bg, theme.Dim, 0.3));
-            Block(x, py, 11, 19, theme.Dim); Block(x + 1, py + 2, 9, 14, theme.Bg); Block(x + 2, py + 3, 7, 6, 0xe8953f);
-            Block(x + 2, py + 10, 6, 1, off); Block(x + 2, py + 12, 3, 1, off); Block(x + 7, py + 13, 2, 2, Blink ? theme.Text : theme.Accent); Block(x + 5, py + 17, 1, 1, theme.Bg);
-            Text(x + 14, top + 6, "This icon", theme.Warn);
-            Stamp(DevicesIcon, x + 14, py + 5, theme.Accent);
-        }
-        Status(PlayerState());
-        Bar(soloist.Health switch { Health.Unpaired => Helping ? "H the steps again    K paste the key again" : "H help", Health.Stopped or Health.Silent => "Enter start it again    K paste the key again", Health.Ready when !Sound => "Enter go on", _ => "" });
+            Health.Unpaired => (Here, helping) switch
+            {
+                (true, false) => "Enter open Spotify    P use the phone    H help",
+                (true, true) => "H close this    P use the phone    K paste the key again",
+                (false, false) => "H juke is not there, or no phone" + (Store.HasSpotify ? "    P use this computer" : ""),
+                _ => "H close this    K paste the key again"
+            },
+            Health.Stopped or Health.Silent => "Enter start it again    K paste the key again", Health.Ready when !Sound => "Enter go on", _ => ""
+        });
+    }
+
+    int Faint => Mix(theme.Bg, theme.Dim, 0.3);
+    void Frame(int x, int py, int w, int h) { Block(x, py, w, h, theme.Dim); Block(x + 1, py + 1, w - 2, h - 2, theme.Bg); }
+    void Picked(int x, int y, int w) { var color = Blink ? theme.Accent : Mix(theme.Accent, theme.Bg, 0.18); Fill(x, y, w, color); Text(x + 1, y, "juke", theme.Bg, true, color); }
+
+    // The song with the icon at its foot, and the list that comes then.
+    void Phones(int x, bool room)
+    {
+        var py = (top + 2) * 2;
+        Text(x + 9, top + 1, "2", theme.Warn, true);
+        Frame(x, py, 19, 34);
+        Block(x + 4, py + 3, 11, 9, Mix(0xe8953f, theme.Bg, 0.35));
+        foreach (var (y, w) in new[] { (14, 9), (16, 6), (19, 13) }) Block(x + 3, py + y, w, 1, Faint);
+        Stamp(DevicesIcon, x + 2, py + 24, Blink ? theme.Warn : theme.Text);
+        Block(x + 15, py + 29, 1, 1, Faint); Block(x + 15, py + 31, 1, 1, Faint);
+        if (!room) return;
+        x += 23;
+        Text(x + 9, top + 1, "3", theme.Accent, true);
+        Frame(x, py, 19, 34);
+        Block(x + 3, py + 3, 6, 1, Faint);
+        Picked(x + 1, top + 5, 17);
+        foreach (var (y, w) in new[] { (13, 9), (17, 12), (21, 7), (25, 10) }) Block(x + 3, py + y, w, 1, Faint);
+    }
+
+    // Spotify's window, with the icon in its corner and the list above that.
+    void ThisScreen(int x, int w)
+    {
+        var (py, dark) = ((top + 2) * 2, Mix(theme.Bg, theme.Dim, 0.14));
+        Frame(x, py, w, 34);
+        Block(x + 1, py + 1, w - 2, 2, Faint); Block(x + 1, py + 3, 9, 21, dark); Block(x + 1, py + 24, w - 2, 9, dark);
+        for (var i = 0; i * 7 + 18 <= w; i++) Block(x + 12 + i * 7, py + 5, 5, 5, Mix(0xe8953f, theme.Bg, 0.35 + 0.15 * i));
+        Block(x + 3, py + 26, 4, 4, 0xe8953f); Block(x + 9, py + 27, 6, 1, Faint); Block(x + 9, py + 29, 4, 1, Faint);
+        Stamp(DevicesIcon, x + w - 13, py + 25, Blink ? theme.Warn : theme.Text);
+        Frame(x + w - 20, py + 12, 18, 12);
+        Picked(x + w - 19, top + 9, 16);
+        Block(x + w - 17, py + 18, 9, 1, Faint); Block(x + w - 17, py + 21, 7, 1, Faint);
     }
 
     (string, int, string) PlayerState() => soloist.Fetching is { } share ? ($"{Dots(now)} The player is still on its way, {share} %.", theme.Accent, "")
@@ -305,9 +353,9 @@ public partial class App
             Health.Stopped => ("The player stopped" + (soloist.LastWords.Trim() is { Length: > 0 } last ? ": " + last.Split('\n')[^1].Tidy() : "."), theme.Alert, "Press Enter to start it again."),
             Health.Silent => ("The player does not answer.", theme.Alert, "Press Enter to start it again."),
             Health.NoKey => setupNote != "" ? (setupNote, theme.Alert, "Press Enter to open the key page again.") : ("Press Enter to open the key page.", theme.Accent, ""),
-            Health.Unpaired => (Dots(now) + " Waiting for your tap. Nothing to press here.", theme.Accent, Helping ? "juke goes on by itself as soon as you pick it." : "Not in the list? Press H."),
-            Health.Ready when !Sound => (Dots(now) + " Got it. The music starts here as soon as a song plays on your phone.", theme.Accent, "Or press Enter and go on without."),
-            Health.Ready => ("Got it. You can put the phone away.", theme.Accent, ""),
+            Health.Unpaired => ($"{Dots(now)} Waiting for you to {(Here ? "click" : "tap")} juke.", theme.Accent, "juke goes on by itself."),
+            Health.Ready when !Sound => ($"{Dots(now)} Got it. The music starts here as soon as a song plays in Spotify.", theme.Accent, "Or press Enter and go on without."),
+            Health.Ready => (Here ? "Got it. The player knows you now." : "Got it. You can put the phone away.", theme.Accent, ""),
             _ => (Dots(now) + " Starting the player.", theme.Dim, "")
         };
 

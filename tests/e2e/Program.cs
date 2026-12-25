@@ -210,9 +210,10 @@ class Checks(string[] args)
     void Setup()
     {
         world.Paired = false;
+        Environment.SetEnvironmentVariable("JUKE_SPOTIFY", "1");
         Open();
         const string asks = "API key:";
-        See("Two small things", 5000); See("Have ready"); Shot("setup0"); term.Resize(80, 24); See("when you want them"); term.Resize(124, 36); See("Have ready");
+        See("Two small things", 5000); See("Have ready"); See("Spotify on this computer, where you are signed in"); Shot("setup0"); term.Resize(80, 24); See("when you want them"); term.Resize(124, 36); See("Have ready");
         if (term.App.HasExited) throw new InvalidOperationException("It does not start.");
         // The player comes by itself. This time it gets stuck on the way.
         world.Stuck = true; Key(Enter); See("Get a key for the player");
@@ -229,15 +230,23 @@ class Checks(string[] args)
         Type("secret"); Key(Enter); See("The player stopped: error: no sound device", 8000); Shot("setup2-stopped");
         // It tries again by itself after 2.5 s, Enter is faster.
         File.Delete(ill); Ok(Until(() => term.Has("The player stopped"), 5000), "still down"); Key(Enter);
-        See("Show the player who you are", 8000); See("Waiting for your tap", 5000); See("✓ The key");
-        Shot("setup3");
-        Key(Enter, 200); See("Waiting for your tap");
-        Key("h", 200); See("guest Wi-Fi"); Shot("setup3-help"); Key("h", 200); See("Tap the devices icon"); Never("guest Wi-Fi", "after H again");
+        See("Spotify is on this computer", 8000); See("Waiting for you to click juke", 5000); See("✓ The key");
+        // With Spotify on this computer no phone is needed.
+        Never("On your phone", "with Spotify here"); Shot("setup3"); Ok(!Opened("spotify:\n"), "Spotify opens only when asked");
+        Key(Enter, 200); Ok(Until(() => Opened("spotify:\n")), "Enter opens Spotify"); See("Waiting for you to click juke");
+        Key("h", 200); See("It has to be the app"); See("Click this icon, bottom right"); Shot("setup3-help"); Key("h", 200); Never("It has to be the app", "after H again");
+        // The other way, and back. The steps stay under the help.
+        Key("p", 200); See("On your phone, open Spotify"); See("Waiting for you to tap juke"); See("P use this computer"); Never("Press Enter, Spotify opens", "on the page of the phone"); Shot("setup3-phone");
+        Key("h", 200); See("Guest Wi-Fi"); See("Tap this icon, at the bottom"); Shot("setup3-phone-help");
+        foreach (var (w, h) in new[] { (80, 22), (90, 24), (100, 40) }) { term.Resize(w, h); See("Guest Wi-Fi"); See("Waiting for you to tap juke"); See("H close this"); Shot($"setup3-phone-{w}"); }
+        Key("p", 200); See("Spotify is on this computer"); Never("Guest Wi-Fi", "after P");
+        foreach (var (w, h) in new[] { (90, 24), (80, 22), (100, 40) }) { term.Resize(w, h); See("Waiting for you to click juke"); See("Enter open Spotify"); Shot($"setup3-{w}"); }
+        term.Resize(124, 36); See("Click juke");
         Key("k", 300); Ok(Until(() => term.Console.Split(asks).Length > 3, 5000), "K asks for the key again");
-        world.Mute = true; world.DropLines(); Type("secret"); Key(Enter); See("Starting the player", 8000); See("The player does not answer", 25_000); See("Show the player who you are"); Shot("setup3-silent");
-        world.Mute = false; Key(Enter); See("Waiting for your tap", 8000);
-        world.Pair(); See("as soon as a song plays on your phone"); See("✓ One tap"); Shot("setup3-quiet"); Thread.Sleep(2600); See("Enter go on"); Never("Pick a look", "before there is music");
-        world.Start(world.Mixes[0], 0, "juke"); See("Got it. You can put the phone away"); Shot("setup3-found");
+        world.Mute = true; world.DropLines(); Type("secret"); Key(Enter); See("Starting the player", 8000); See("The player does not answer", 25_000); See("Spotify is on this computer"); Shot("setup3-silent");
+        world.Mute = false; Key(Enter); See("Waiting for you to click juke", 8000);
+        world.Pair(); See("as soon as a song plays in Spotify"); See("✓ Your Spotify"); Shot("setup3-quiet"); Thread.Sleep(2600); See("Enter go on"); Never("Pick a look", "before there is music");
+        world.Start(world.Mixes[0], 0, "juke"); See("Got it. The player knows you now"); Shot("setup3-found");
         See("Pick a look"); See("Pandan Rain"); See("PLAYING FROM Late night port"); Shot("pick");
         Key(Enter); See("Want to pick the next song here?"); See("Your music is on. One form at Spotify"); See("▶ Pandan Rain, Coc and the Puddles"); See("✓ The key");
         Ok(Until(() => term.ArtShown(82, 12, 22, 11) == 1), "the offer shows the cover"); Marked(101, 24, "beside the cover of the offer"); Shot("offer");
@@ -253,7 +262,7 @@ class Checks(string[] args)
         // Nothing plays yet: the look is shown with a song of its own, and the offer does not speak of music.
         See("Pick a look", 5000); See("A song goes here"); Key(RightKey, 300); See("One calm row"); Key(RightKey, 300); See("A van at night"); Key(LeftKey); Key(LeftKey, 300); See("Six players");
         Key(Enter); See(offer); See("Press Enter to open the form"); Never("Your music is on", "without music"); Shot("offer-quiet"); Key(Esc);
-        See("Play a song on your phone"); See("pick juke there"); Shot("first-nothing");
+        See("Play a song in Spotify"); See("pick juke there"); Shot("first-nothing");
         Key(" ", 400); See("Nothing playing yet");
         world.Start(world.Mixes[0], 0, "juke"); Same("without an app"); See("PLAYING FROM Late night port"); See("♡ Like"); Never("Not liked", "when juke cannot know");
         Ok(Until(() => term.ArtShown(3, 2, 22, 11) == 1), "with its cover");
@@ -292,7 +301,7 @@ class Checks(string[] args)
         }
         // Signing out forgets what was played, too.
         term.Dispose(); Thread.Sleep(500); using (var bye = Process.Start(new ProcessStartInfo(app, "signout") { RedirectStandardOutput = true, CreateNoWindow = true })!) bye.WaitForExit();
-        var left = File.ReadAllText(Path.Combine(folder, "data", "settings.json")); Ok(!left.Contains("spotify:") && !left.Contains("Coffee first"), "nothing of Spotify stays after signing out: " + left); Open(); See("Two small things", 5000);
+        var left = File.ReadAllText(Path.Combine(folder, "data", "settings.json")); Ok(!left.Contains("spotify:") && !left.Contains("Coffee first"), "nothing of Spotify stays after signing out: " + left); Open(); See("Two small things", 5000); See("Spotify on your phone, on the same Wi-Fi");
     }
 
     // What the app says and what really plays have to be the same thing.

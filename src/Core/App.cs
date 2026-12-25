@@ -59,8 +59,8 @@ public partial class App
     Carry? carry;
     string notice = "", setupNote = "", playerNote = "", clientId = "";
     bool dashboardOpen, cameBack; // cameBack: from the browser, without a sign-in.
-    bool? helping; // Null: when it takes too long.
-    double tapSince = Never, pairedAt = Never;
+    bool helping;
+    double pairedAt = Never;
 
     public App()
     {
@@ -250,10 +250,9 @@ public partial class App
         Remember();
     }
 
-    // The phone does the last thing, so nobody has to press anything here. It goes on when there is music, and after long enough to read that it worked.
+    // Spotify does the last thing, so nobody has to press anything here. It goes on when there is music, and after long enough to read that it worked.
     void AdvancePlayer()
     {
-        if (SetupPage == 2 && tapSince == Never) tapSince = now;
         if (!Sound) pairedAt = Never;
         else if (pairedAt == Never) pairedAt = now;
         else if (now - pairedAt > 2200) PlayerDone();

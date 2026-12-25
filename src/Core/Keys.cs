@@ -208,9 +208,11 @@ public partial class App
             case Health.Missing or Health.Expired: GetPlayer(); break;
             case Health.NoKey: GiveKey(); break;
             case Health.Stopped or Health.Silent: soloist.StartAgain(); break;
+            case Health.Unpaired when Here: Store.Show("spotify:"); break;
             case Health.Ready: PlayerDone(); break;
         }
-        else if (char.ToLowerInvariant(ch) == 'h' && soloist.Health == Health.Unpaired) helping = !Helping;
+        else if (char.ToLowerInvariant(ch) == 'h' && soloist.Health == Health.Unpaired) helping = !helping;
+        else if (char.ToLowerInvariant(ch) == 'p' && soloist.Health == Health.Unpaired && Store.HasSpotify) (byPhone, helping) = (!byPhone, false);
         else if (char.ToLowerInvariant(ch) == 'f')
         {
             var folder = Path.GetDirectoryName(Soloist.Exe)!;
@@ -252,7 +254,7 @@ public partial class App
         if (!File.Exists(Soloist.Exe)) return;
         soloist.Held = true;
         soloist.Close();
-        (setupNote, helping, tapSince) = ("", null, Never);
+        (setupNote, helping) = ("", false);
         Store.Show(KeyPage);
         screen.Begin(theme.Bg);
         DrawSetup(true);

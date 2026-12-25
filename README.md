@@ -52,15 +52,15 @@ curl -fsSL https://raw.githubusercontent.com/quoona/juke/main/install/mac.sh | s
 juke opens by itself and leads you through two small things, one page at a time. That is needed only once, and the player comes by itself meanwhile:
 
 <p align="center">
-  <img src="docs/setup.png" alt="Four pages of the first start: what is needed and why, the key for the player, one tap on your phone, and the offer to add search, likes and playlists" width="830">
+  <img src="docs/setup.png" alt="Four pages of the first start: what is needed and why, the key for the player, juke picked in Spotify, and the offer to add search, likes and playlists" width="830">
 </p>
 
 1. **A key** for Soloist, the player: lets it run on your Premium account
-2. **One tap** on `juke` in Spotify on your phone, on the same Wi-Fi: tells the player whose Spotify it is
+2. **Your Spotify**: pick `juke` there once, so the player knows whose music to play. On Windows the Spotify app on the same computer does it, else the one on your phone, on the same Wi-Fi
 
-Why the phone? The player has no window, so it cannot ask you to sign in. A Spotify app where you are signed in already does that for it, once. A tablet or another computer with Spotify works too.
+Why the Spotify app? The player has no window, so it cannot ask you to sign in. An app where you are signed in already does that for it, once. A tablet or another computer works too, Spotify in the browser does not.
 
-Then the music is on and you pick a look. Search, your likes and your playlists need one thing more, **your own app** at Spotify: one form, once. juke offers it right after, and again when you open one of those tabs. Until then you pick the music on your phone.
+Then the music is on and you pick a look. Search, your likes and your playlists need one thing more, **your own app** at Spotify: one form, once. juke offers it right after, and again when you open one of those tabs. Until then you pick the music in Spotify.
 
 Shown on Windows, a Mac differs a little. The key and the client ID of your app are yours: do not share them or post them in an issue. After that, `juke` in a new terminal is all it takes.
 
@@ -68,7 +68,7 @@ Shown on Windows, a Mac differs a little. The key and the client ID of your app 
 
 | | What |
 |---|---|
-| **Spotify** | Premium, and the Spotify app on your phone, a tablet or another computer for the first start |
+| **Spotify** | Premium, and for the first start the Spotify app, on this PC, your phone, a tablet or another computer |
 | **Windows** | Windows 11, or Windows 10 with Windows Terminal. 64-bit Intel or AMD. Album art needs Windows Terminal 1.22 or newer. |
 | **Mac** | Apple Silicon (M1 or newer) and macOS 13 or newer. Album art shows in iTerm2, Ghostty, Kitty and WezTerm, not in the Terminal of macOS. |
 

@@ -37,6 +37,9 @@ public static class Store
     // Set by the checks in tests/e2e: a pretend Spotify on this computer, and a program that gets the pages instead of the browser.
     public static readonly bool Pretend = Environment.GetEnvironmentVariable("JUKE_API") != null;
     static readonly string? Opener = Environment.GetEnvironmentVariable("JUKE_OPEN");
+    // Spotify's own app on this computer, from its site or from the Store. Whether it can pick juke on the same Mac nobody has tried yet.
+    public static readonly bool HasSpotify = Pretend ? Environment.GetEnvironmentVariable("JUKE_SPOTIFY") != null
+        : !Mac.On && (File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Spotify", "Spotify.exe")) || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "Spotify.exe")));
     public static readonly string Version = typeof(Store).Assembly.GetName().Version!.ToString(3);
     // The day it was built, written into it by Juke.csproj.
     public static readonly DateTime Built = DateTime.ParseExact((Pretend ? Environment.GetEnvironmentVariable("JUKE_BUILT") : null)

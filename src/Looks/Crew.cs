@@ -487,7 +487,7 @@ public partial class App
     // Nothing in the list, and without an app nobody to ask for one.
     void Alone(int x, int y, int w, int room)
     {
-        if (music.Track == Track.None) Words(x, y, w, room, "Play a song on your phone", "and pick juke there, with the devices icon next to the song.");
+        if (music.Track == Track.None) Words(x, y, w, room, "Play a song in Spotify", "and pick juke there, with the devices icon next to the song.");
         else Words(x, y, w, room, "Space goes on where you stopped", FromName + ", same song, same second. No phone needed.");
     }
 
