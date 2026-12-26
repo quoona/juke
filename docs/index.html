@@ -44,7 +44,7 @@ html{overscroll-behavior:none;scrollbar-width:none}html::-webkit-scrollbar{displ
 #gate{text-align:center;display:grid;justify-items:center;gap:14px;padding-inline:16px}
 #gate h1{font-size:50px;max-width:94vw}
 #gate,#gate h1{text-shadow:2px 2px 0 #1a0807}
-#ticket{position:relative;margin-bottom:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#ticket:active{cursor:grabbing}#ticket canvas,#stamped{display:block;image-rendering:pixelated}
+#ticket{position:relative;margin-bottom:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#ticket:active{cursor:grabbing}#ticket canvas{display:block;image-rendering:pixelated}
 #stub{position:absolute;top:0;padding:0;min-height:0;background:none;touch-action:none;cursor:inherit}#stub:hover{background:none}
 #hint.loud{color:var(--gold)}.link{background:none;color:var(--gold);text-decoration:underline;text-underline-offset:5px;text-shadow:inherit}.link:hover{background:none;color:#ffe09a}
 .stand #gate:not(.in) h1{order:-1}.stand #gate h1{font-size:clamp(22px,7vw,50px);text-wrap:balance}#gate.in #first{display:none}#gate.in>*{animation:come .5s}@keyframes come{0%{opacity:0}}
@@ -63,9 +63,11 @@ html{overscroll-behavior:none;scrollbar-width:none}html::-webkit-scrollbar{displ
 #need dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 26px}#need dt{color:var(--gold)}
 #safe{width:min(94vw,900px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 36px}
 #safe p+p,#safe p+button{margin-top:10px}
-#end{width:min(94vw,1060px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 34px;align-items:center}
-#end .left{display:grid;gap:12px;justify-items:start}#end nav{display:flex;flex-wrap:wrap;gap:4px 20px}#end nav a{min-height:32px;display:inline-flex;align-items:center}
-#end .foot{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between;align-items:center;font-size:14px}
+#end{width:min(94vw,900px);display:grid;gap:10px}#end nav{display:flex;flex-wrap:wrap;gap:4px 20px}#end nav a{min-height:32px;display:inline-flex;align-items:center}
+#end .top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}#end .terms{font-size:14px}#end header h2{display:none}
+#end .foot{display:flex;flex-wrap:wrap;gap:4px 28px;justify-content:space-between;align-items:center;font-size:14px}
+#hi{position:absolute;left:0;top:0;margin:0;visibility:hidden;pointer-events:none;background:var(--ink);color:#2a1c18;font:26px/1 Juke,"Cascadia Mono",ui-monospace,Menlo,monospace;padding:6px 18px;white-space:nowrap}
+#hi::before{content:"";position:absolute;inset:-6px 6px;background:inherit;z-index:-1}#hi::after{content:"";position:absolute;right:30px;top:100%;width:18px;height:12px;background:inherit;box-shadow:6px 6px 0 -3px var(--ink)}#hi i{visibility:hidden}
 
 .get{display:grid;gap:10px}.get header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .get [role=group]{display:flex}.get [aria-pressed=true]{background:var(--paper);color:var(--wood)}
@@ -81,14 +83,14 @@ html{overscroll-behavior:none;scrollbar-width:none}html::-webkit-scrollbar{displ
 #toast{position:absolute;right:clamp(10px,2vw,24px);top:74px;max-width:min(88vw,380px);background:var(--deep);border:3px solid var(--paper);padding:8px 14px;font-size:15px;visibility:hidden}
 #next{position:absolute;right:clamp(10px,2vw,24px);bottom:10px;visibility:hidden;min-height:48px;padding:0 20px;box-shadow:4px 4px 0 #0008}#next.calm,#next.calm:hover{background:var(--deep);color:var(--ink)}
 #home{display:none;gap:12px}.phone #home{display:grid}.phone #end .get,.phone #end nav a+a,.phone #gone{display:none}.go{padding-inline:20px}
-.phone:not(.short) #end{grid-template-columns:minmax(0,1fr);max-width:480px;gap:12px}.phone:not(.short) #end .left{justify-items:center;text-align:center}
+.phone:not(.short) #end{max-width:480px;text-align:center}.phone:not(.short) #end .top,.phone:not(.short) #end .foot{justify-content:center}
 dialog{background:var(--sign);color:inherit;border:4px solid var(--paper);padding:22px;width:min(92vw,640px);max-width:none}dialog::backdrop{background:#0a0b14cc}
 dialog form{margin-top:14px;text-align:right}
 @media(max-width:1180px){#gate h1{font-size:40px}}
 @media(max-width:760px){
   #gate h1,.board h2,dialog h2{font-size:30px}
   body{font-size:15px}.board{padding:14px 16px}
-  #safe,#end,#cinema figcaption{grid-template-columns:minmax(0,1fr)}#end{gap:12px}#end .left{justify-items:center;text-align:center}
+  #safe,#cinema figcaption{grid-template-columns:minmax(0,1fr)}
   #need dl{grid-template-columns:minmax(0,1fr);gap:0}#need dd{margin-bottom:10px}#need dd:last-child{margin:0}
   #cinema{width:92vw}.line code{font-size:14px;padding:10px 12px}
 }
@@ -96,17 +98,16 @@ dialog form{margin-top:14px;text-align:right}
 .short .spot{justify-items:start;padding-left:12px}.short .spot>*{max-width:calc(100vw - 232px)}
 .short #bar{flex-direction:column;align-items:stretch;top:8px}.short #sound{justify-self:end}.short .board{padding:12px 16px}.short .board h2,.short #gate h1{font-size:30px}.short .board h3{font-size:20px}
 .short #cinema{width:auto;min-width:0;grid-template-columns:auto minmax(0,1fr);display:grid;align-items:center;padding:0}.short #cinema img{width:min(calc((var(--room) - 10)*1.64px),calc((100vw - 232px)*.6))}.short #cinema figcaption{grid-template-columns:minmax(0,1fr)}
-.short #toast{max-width:204px}.short #end{grid-template-columns:182px minmax(0,1fr);gap:6px 22px}.short #end h2{font-size:20px}.short #end .left{gap:8px;justify-items:start;text-align:left}.short .get{gap:6px}.short #end p{font-size:13px}
+.short #toast{max-width:204px}.short #end{gap:6px}.short #end h2{font-size:20px}.short .get{gap:6px}.short #end p{font-size:13px}
 .short #gate{gap:8px}
-@media(max-width:760px){.short #end{grid-template-columns:minmax(0,1fr)}.short #end canvas,.short #count{display:none}}
 @media(prefers-reduced-motion:reduce){#pin.pop{animation:none}}
 </style>
 </head>
 <body>
-<noscript><style>#world{position:static;height:auto;padding:24px 16px;background:#0d1128}#show,#bar,#next,#ticket,#first,#hint,#looks,#gone,#end .left{display:none}.spot{position:static;visibility:visible;margin-bottom:28px}#cinema{--room:560}</style></noscript>
+<noscript><style>#world{position:static;height:auto;padding:24px 16px;background:#0d1128}#show,#bar,#next,#ticket,#first,#hint,#looks,#gone,#hi,#end .top{display:none}.spot{position:static;visibility:visible;margin-bottom:28px}#cinema{--room:560}</style></noscript>
 <div id="track"></div>
 <div id="world">
-  <canvas id="show" role="img" aria-label="A red van with a pixel band drives past the sea, hills, fields and a town, from night to sunrise."></canvas>
+  <canvas id="show" role="img" aria-label="A red van with a pixel band drives through the night past the sea, hills, fields and a town, to a small club called Seb's."></canvas>
 
   <section class="spot" data-stop="0"><div id="gate">
     <div id="ticket"><canvas id="body" role="img" aria-label="A ticket: juke, six animals, live in your terminal."></canvas><button id="stub" aria-label="Tear the ticket and open the curtain"><canvas id="torn"></canvas></button></div>
@@ -124,7 +125,7 @@ dialog form{margin-top:14px;text-align:right}
     <h2>Three shows, same six animals</h2>
     <div class="pic"><canvas id="look" role="img" aria-label="The chosen look, playing. Click an animal and it jumps."></canvas></div>
     <div class="row"><button data-look="stage" aria-pressed="false">On stage</button><button data-look="sunrise" aria-pressed="true">Sunrise</button><button data-look="night" aria-pressed="false">Night drive</button></div>
-    <p>In juke, T changes the show. Clicking the animals works there too.</p>
+    <p>In juke, T changes the show. Clicking the animals works there too. F fills the window with the night drive.</p>
   </div></section>
 
   <section class="spot" data-stop="3"><div class="board" id="need">
@@ -138,17 +139,19 @@ dialog form{margin-top:14px;text-align:right}
   </div></section>
 
   <section class="spot" data-stop="4"><div class="board" id="safe">
-    <div><h3>Is it safe?</h3><p>It goes into your own user folder and never asks for an administrator. juke talks to Spotify and to nobody else.</p><p><a id="script" href="https://github.com/quoona/juke/blob/main/install/win.ps1">Read the script first</a></p></div>
+    <div><h3>Is it safe?</h3><p>It goes into your own user folder and never asks for an administrator. juke talks to Spotify, and once a day it asks GitHub which juke is the latest. To nobody else.</p><p><a id="script" href="https://github.com/quoona/juke/blob/main/install/win.ps1">Read the script first</a></p></div>
     <div><h3>And if I don't like it?</h3><p>One line takes it all away again: juke, the sign-in, the settings and the player.</p><button id="gone">Copy the removal line</button></div>
   </div></section>
 
   <section class="spot" data-stop="5"><div class="board" id="end">
-    <div class="left"><h2 id="morning">Good morning</h2><canvas id="stamped" role="img"></canvas><p id="count"></p><button id="back" hidden></button></div>
+    <div class="top"><h2>Take the band home</h2><button id="back" hidden></button></div>
     <div id="home"><p>juke lives in a terminal. It needs <b>Spotify Premium</b> and a <b>Windows or Mac computer</b>.</p><button class="go" id="send">Send to my computer</button></div>
     <div class="get"><noscript><h2>Install</h2><p>Windows, in PowerShell:</p><div class="line"><code>irm https://raw.githubusercontent.com/quoona/juke/main/install/win.ps1 | iex</code></div><p>Mac, in Terminal:</p><div class="line"><code>curl -fsSL https://raw.githubusercontent.com/quoona/juke/main/install/mac.sh | sh</code></div></noscript></div>
+    <p class="terms">By installing juke you accept its <a href="https://github.com/quoona/juke/blob/main/TERMS.md">terms and privacy</a>.</p>
     <div class="foot"><nav aria-label="Links"><a href="https://github.com/quoona/juke">GitHub</a><a href="https://github.com/quoona/juke/releases/latest">What is new</a><a href="https://github.com/quoona/juke/blob/main/SECURITY.md">Security</a></nav><p>MIT license. Not made or endorsed by Spotify.</p></div>
   </div></section>
 
+  <p id="hi" aria-hidden="true"><b></b><i></i></p>
   <div id="bar"><button id="pin"><span>Copy install line</span><span id="dots" aria-hidden="true"></span></button><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 5h2v4H1zM3 4h1v6H3zM4 3h1v8H4zM5 2h1v10H5z"/><path class="yes" d="M8 5h1v4H8zM9 3h1v1H9zM9 10h1v1H9zM10 4h1v6h-1zM11 2h1v1h-1zM11 11h1v1h-1zM12 3h1v8h-1z"/><path class="no" d="M8 4h1v1H8zM9 5h1v1H9zM10 6h1v2h-1zM9 8h1v1H9zM8 9h1v1H8zM11 5h1v1h-1zM12 4h1v1h-1zM11 8h1v1h-1zM12 9h1v1h-1z"/></svg></button></div>
   <canvas id="over" aria-hidden="true"></canvas>
   <div id="toast" role="status"></div>
@@ -240,18 +243,18 @@ function word(rows,x,y,s,tone,shade){for(const under of[1,0])rows.forEach((row,r
 // ---- the three looks, as in the app
 const fold=i=>[0,.12,.26,.4,.26,.12][mod(i,6)];
 const SPOTS=[[DON,.29,1],[BARA,.5,1],[COC,.71,1],[VANG,.17,0],[GA,.51,0],[MUOP,.83,0]];
-function stage({open=1,name=true,on=null,frame=pulse,playing=true}={}){
+function stage({open=1,name=true,on=null,frame=pulse,playing=true,here=()=>true,mid=W/2}={}){
   C=LOOKS.stage;box(0,0,W,H,C.bg);
-  const floor=H-3,back=floor-12,w=Math.min(W,112),x=R((W-w)/2),sway=R(Math.sin(now/2600)*3);
-  if(on)for(const[who,at,up]of SPOTS){if(!on(who))continue;const feet=up?back:floor;for(let y=4;y<feet;y++){const half=3+(y-4)*.2;box(x+w*at-half,y,half*2,1,mix(C.bg,0xe8b04b,.26*(1-(y-4)/feet*.5)))}}
+  const floor=H-3,back=floor-12,w=Math.min(W,112),x=R(mid-w/2),sway=R(Math.sin(now/2600)*3);
+  if(on)for(const[who,at,up]of SPOTS){if(!on(who)&&here(who))continue;const feet=up?back:floor;for(let y=4;y<feet;y++){const half=3+(y-4)*.2;box(x+w*at-half,y,half*2,1,mix(C.bg,0xe8b04b,(here(who)?.26:.08)*(1-(y-4)/feet*.5)))}}
   else if(playing)for(let y=4;y<floor;y++)for(let n=0;n<3;n++){const d=y-4,half=3+d*.34,m=w*(n+1)*.25+(n-1)*d*.1+sway*(n-1)*d/28;box(x+m-half,y,half*2,1,mix(C.bg,0xe8b04b,.13*(1-d/floor*.45)))}
   if(name)word(SMALL,R((W-38)/2),9,2,()=>C.text,mix(C.drape,0,.62));
   const rise=mix(C.line,C.dim,.35);
   box(x+13,back,w-26,1,rise);box(x+13,back+1,w-26,2,C.line);box(0,floor,W,1,rise);box(0,floor+1,W,1,C.line);box(0,floor+2,W,1,C.warn);
-  for(const[who,at,up]of SPOTS)(on?on(who):playing)?play(who,x+w*at,up?back:floor,frame(who)):rest(who,x+w*at,up?back:floor);
+  for(const[who,at,up]of SPOTS)if(here(who))(on?on(who):playing)?play(who,x+w*at,up?back:floor,frame(who)):rest(who,x+w*at,up?back:floor);
   if(on?[0,1,2,3,4,5].some(on):playing){notes(x+9,back-8,C.warn,1);notes(x+w-20,back-8,C.text,3)}
   for(let i=0;i<W;i++)box(i,0,1,5+(mod(i,6)<3?1:0),mix(C.drape,0,fold(i)));
-  const side=x+6;for(let i=0;i<side;i++){const up=side-i<3?(side-i===1?12:10):0,tone=mix(C.drape,0,fold(i-side)+.05);for(const px of[i,W-1-i]){box(px,0,1,floor-up,tone);box(px,floor-up-2,1,1,C.warn)}}
+  const side=R((W-w)/2)+6;for(let i=0;i<side;i++){const up=side-i<3?(side-i===1?12:10):0,tone=mix(C.drape,0,fold(i-side)+.05);for(const px of[i,W-1-i]){box(px,0,1,floor-up,tone);box(px,floor-up-2,1,1,C.warn)}}
   curtain(open,floor);
 }
 function curtain(open,floor){const half=W/2,shown=R(half*(1-open));for(let i=0;i<shown;i++){const tone=mix(0x7d2b25,0,fold(R(i*half/shown))+.08);for(const px of[i,W-1-i]){box(px,0,1,floor,tone);box(px,floor-3,1,2,0xe8b04b)}}}
@@ -263,13 +266,12 @@ function sunrise(playing=true){
   let x=(W-room)/2+3;cast.forEach((who,i)=>{(playing?play:rest)(who,R(x+wide[i]/2),floor);x+=wide[i]+gap});
   box(0,floor,W,1,mix(C.line,C.dim,.3));box(0,floor,at,1,C.warn);box(0,floor+1,W,2,C.line);
 }
-const SKY=[0x0c1029,0x11173a,0x18204b,0x212c5e],DAWN=[0x3a2c5e,0x7a4166,0xc9654f,0xf0a75e],ALONG=[['Palm','Stone','Palm','Bush','Palm'],['Pine','Pine','Hut','Pine','Stone'],['Buffalo','Hay','Stone','Hut'],['Lamp','Bush','Lamp','Stone','Lamp']];
-function land(place,d,up,dawn=0){
-  const warm=c=>dawn?mix(c,0xd98a5a,dawn*.28):c,P=(x,y,h,c)=>h>0&&box(x,y+up,1,h,warm(c)),far=Math.floor(d*.2),mid=Math.floor(d*.5),near=Math.floor(d),sky=SKY.map((c,i)=>mix(c,DAWN[i],dawn));
-  box(0,0,W,up+6,sky[0]);box(0,up+6,W,5,sky[1]);box(0,up+11,W,4,sky[2]);box(0,up+15,W,15,sky[3]);
-  if(dawn<.8)for(let i=0;i<Math.max(46,W*up/260);i++)if((tick(900)+i)%7)box(Math.floor(hash(i)*W),Math.floor(hash(i+90)*(up+10)),1,1,mix(i%8?0x3d4780:0xa9b0dc,sky[0],dawn));
-  const mx=R(W*.08)+6;for(let j=-4;j<5;j++)for(let i=-4;i<5;i++)if(i*i+j*j<19&&(i-2)**2+(j+1)**2>11)box(mx+i,14+j,1,1,mix(0xf6ecc9,sky[0],dawn*.7));
-  if(dawn>.15){const cy=up+30-dawn*16,cx=W*.62;for(let y=-11;y<12;y++){const half=Math.sqrt(121-y*y);if(cy+y<up+30)box(cx-half,cy+y,half*2,1,mix(sky[3],0xffd98a,.9))}}
+const SKY=[0x0c1029,0x11173a,0x18204b,0x212c5e],ALONG=[['Palm','Stone','Palm','Bush','Palm'],['Pine','Pine','Hut','Pine','Stone'],['Buffalo','Hay','Stone','Hut'],['Lamp','Bush','Lamp','Stone','Lamp']];
+function land(place,d,up){
+  const P=(x,y,h,c)=>h>0&&box(x,y+up,1,h,c),far=Math.floor(d*.2),mid=Math.floor(d*.5),near=Math.floor(d);
+  box(0,0,W,up+6,SKY[0]);box(0,up+6,W,5,SKY[1]);box(0,up+11,W,4,SKY[2]);box(0,up+15,W,15,SKY[3]);
+  for(let i=0;i<Math.max(46,W*up/260);i++)if((tick(900)+i)%7)box(Math.floor(hash(i)*W),Math.floor(hash(i+90)*(up+10)),1,1,i%8?0x3d4780:0xa9b0dc);
+  const mx=R(W*.08)+6;for(let j=-4;j<5;j++)for(let i=-4;i<5;i++)if(i*i+j*j<19&&(i-2)**2+(j+1)**2>11)box(mx+i,14+j,1,1,0xf6ecc9);
   for(let x=0;x<W;x++){
     const f=x+far,m=x+mid;
     if(place===0){const isle=Math.floor(Math.max(0,6-Math.abs(mod(f,97)-40)/3));P(x,17-isle,isle,0x1b2852);P(x,17,9,0x173458);P(x,26,4,0x6b5548);if(hash(Math.floor(m/23))>.6&&mod(m,23)===9){P(x,16,1,0x9ff0c4);P(x,18,1,0x3f7f86)}for(const y of[19,21,23])if(hash(Math.floor((m+y*5)/4)+y*31)>.78)P(x,y,1,0x3b6a96);if(mod(m+tick(600),7)<4)P(x,25,1,0x8fb2cc)}
@@ -290,44 +292,83 @@ function van(x,up,roll,light=1,sits=()=>true){
   box(x+L-4,top+11,2,2,0xfff1b8);box(x,top+11,1,2,0xffb3a0);box(x+24,top+11,2,1,cream);
   const[sx,sy]=[[0,1],[1,0],[2,1],[1,2]][mod(Math.floor(roll),4)];
   for(const wx of[x+7,x+43]){box(wx-1,up+28,9,2,dark);box(wx,up+30,7,3,0x0b0e22);box(wx+1,up+29,5,5,0x0b0e22);box(wx+2,up+30,3,3,0x8f96c8);box(wx+2+sx,up+30+sy,1,1,0x1d2348)}
-  play(DON,x+15,top);play(GA,x+38,top);
+  if(sits(DON))play(DON,x+15,top);if(sits(GA))play(GA,x+38,top);
 }
 
+// ---- Seb's: the last stop. t is in seconds, but scrolling moves it, so it runs backwards too. The cat owns the place.
+const HI="Welcome to Seb's.",WALK=[COC,BARA,VANG,DON,GA],NIGHT=8,INDOORS=3.9,LIGHT=4.1,TALK=4.5,BAND_ON=6.3,BOARD=7.1;
+const glow=(x,y,w,h,c,a)=>{g.globalAlpha=a;box(x,y,w,h,c);g.globalAlpha=1};
+const walkers=()=>WALK.filter(aboard),walked=(i,n,t)=>{const start=.35+(5-n)*.2,each=n>1?Math.min(.8,1.9/(n-1)):0;return part(t,start+i*each,start+i*each+.95)};
+// The house and its door, and everybody walking in. lit: how far the sign is on, before the van stops.
+function club(bx,feet,lit,t){
+  const top=feet-42,dx=bx+27,open=t>0,all=walkers(),at=i=>walked(i,all.length,t),seen=all.filter((_,i)=>at(i)>=1);
+  box(bx,top,43,40,0x2b2040);for(let j=0;j<20;j++)for(let i=0;i<7;i++)if(hash(j*7+i)>.72)box(bx+i*6+j%2*3,top+1+j*2,4,1,0x36294e);box(bx-1,top-2,45,2,0x4a3a66);box(bx,feet-2,43,2,0x1d1530);
+  if(lit>.75)glow(bx+2,top+4,39,14,0xff8a7a,.12);let x=bx+5;[..."SEB'S"].forEach((ch,n)=>{const c=lit>.75+n*.05&&(calm||t>0||n!==1||tick(120)%5)?0xff8a7a:0x4a3448;if(ch==="'"){box(x,top+6,2,4,c);x+=4}else{print(ch,x,top+6,c,2);x+=8}});
+  box(bx+4,feet-15,16,10,0x120d1c);box(bx+5,feet-14,14,8,open?0xf0b45e:0x6b4a3a);seen.slice(0,3).forEach((who,i)=>stamp(WHOLE[who].slice(0,4),bx+5+i*4,feet-10-(tick(300)+i)%2,0x3a2230));box(bx+12,feet-14,1,8,0x120d1c);
+  box(dx-1,feet-18,14,18,0x120d1c);box(dx,feet-17,12,17,open?0xffd98a:0x7a3b30);
+  if(!open){box(dx+2,feet-15,8,5,0x5e2c25);box(dx+9,feet-8,1,2,0xffd166);return}
+  for(let i=0;i<8;i++)glow(dx-i,feet+i,12+i*2,1,0xffd98a,.34-i*.035);
+  art(WHOLE[MUOP],MUOP,dx+1,feet-8-jump(MUOP,4));S.seats.push([MUOP,dx+1,feet-8,10,8,dx+6]);
+}
+// Out of the van, along the street and through the door, which then fills the window.
+function stroll(bx,feet,t){
+  const dx=bx+27,all=walkers();
+  all.forEach((who,i)=>{const k=walked(i,all.length,t),[sx,sy]=seat(who);if(k>0&&k<1)art(WHOLE[who],who,R(sx+(dx+6-sx)*k-5),R(sy+(feet-sy)*Math.min(1,k/.35)-8-Math.abs(Math.sin(k*Math.PI*3))*5))});
+  const z=smooth(part(t,3.2,INDOORS));if(z<=0)return;
+  const l=dx*(1-z),e=dx+12+(W-dx-12)*z,a=(feet-17)*(1-z),b=feet+(H-feet)*z,m=1+R(z*3);box(l,a,e-l,b-a,0xffd98a);box(l+m,a+m,e-l-m*2,b-a-m,0x100c0a);
+}
+// Inside. First a light on the cat, then the others one by one. floor is the row they stand on.
+function room(t){
+  const tall=Math.min(den.floor+3,88),roof=den.floor+3-tall,w=Math.min(W,112),cat=R(den.mid-w/2)+w*.83,floor=tall-3,all=walkers(),n=Math.floor(part(t,BAND_ON,BAND_ON+.8)*all.length+.001),cone=part(t,LIGHT,LIGHT+.3);
+  box(0,0,W,H,0x15110e);for(let i=0;i<W;i++)box(i,0,1,roof,mix(LOOKS.stage.drape,0,fold(i)));
+  g.save();g.translate(0,roof);const deep=H;H=tall;
+  stage({name:false,on:who=>who===MUOP?cone>0:all.indexOf(who)<n,here:who=>who===MUOP||aboard(who),mid:den.mid});
+  if(!n){glow(0,-roof,W,tall+roof,0x0b0807,1-.34*Math.min(1,cone*2));if(cone>0){for(let y=5;y<floor;y++){const half=3+(y-4)*.2;glow(cat-half,y,half*2,1,0xe8b04b,.2*(1-y/floor*.45))}S.seats=[];play(MUOP,cat,floor)}}
+  if(cone>0){box(cat-11,floor-11,1,11,0x8a8378);box(cat-12,floor-14,3,3,0xcfc6b4)}
+  hearts();g.restore();H=deep;S.seats.forEach(o=>o[2]+=roof);
+}
 
 // ---- the trip: scrolling is measured in screens, the road in pixels. At a stop the page scrolls on and the van waits.
-const HALT=.6,LEG=1.25,STOPS=[0,1,2,3,4,5].map(k=>k?{from:.35+(k-1)*(LEG+HALT)+LEG,to:.35+(k-1)*(LEG+HALT)+LEG+(k<5?HALT:.3)}:{from:0,to:.35});
-const LAND=[0,0,1,2,3,3],RIDERS=[null,COC,MUOP,VANG,BARA],SEAT=[MUOP,COC,VANG,BARA];
-const NAMES={[COC]:['toad','bass',0xa3c76d],[MUOP]:['cat','piano',0xe9d9bd],[VANG]:['dog','guitar',0xd9a05b],[BARA]:['capybara','drums',0xa9744a]};
-const WHERE=['','Start driving','Drive to the hills','Drive to the fields','Drive to town','Drive into the sunrise'],AT=['','by the sea','in the hills','in the fields','in town'];
+const HALT=.6,LEG=1.25,SHOW=3.6,STOPS=[0,1,2,3,4].map(k=>k?{from:.35+(k-1)*(LEG+HALT)+LEG,to:.35+k*(LEG+HALT)}:{from:0,to:.35}),DOOR=STOPS[4].to+LEG;STOPS.push({from:DOOR+SHOW,to:DOOR+SHOW+.3});
+const RIDERS=[null,COC,GA,VANG,BARA],SEAT=[MUOP,COC,VANG,BARA];
+const NAMES={[COC]:['toad','bass',0xa3c76d],[GA]:['chicken','vocals',0xec6f55],[VANG]:['dog','guitar',0xd9a05b],[BARA]:['capybara','drums',0xa9744a]};
+const WHERE=['','Start driving','Drive to the hills','Drive to the fields','Drive to town',"Drive to Seb's"];
 const show=$('show'),cx=show.getContext('2d'),main={seats:[],poked:Array(6).fill(NEVER),cheer:NEVER},mini={seats:[],poked:Array(6).fill(NEVER),cheer:NEVER,look:'sunrise'};
 const spots=[...document.querySelectorAll('.spot')],got={},stars=[];
-let size=6,wide=200,tall=130,up=90,vh=800,vw=1280,gap=300,vanAt=40,cur=0,shown=-1,trip=null,torn=false,opened=NEVER,honked=NEVER,lamp=[640,300],spot=[100,40],no=0,ended=false,swipe=null,ride=0,arrived=0,doNext=()=>{};
-const far=s=>{for(let k=0;k<6;k++){if(s<=STOPS[k].to&&s>=STOPS[k].from)return k*gap;if(k<5&&s>STOPS[k].to&&s<STOPS[k+1].from){const t=(s-STOPS[k].to)/LEG;return(k+(calm?R(t):smooth(t)))*gap}}return s<0?0:5*gap};
+let size=6,wide=200,tall=130,up=90,vh=800,vw=1280,gap=300,vanAt=40,cur=0,shown=-1,trip=null,torn=false,opened=NEVER,honked=NEVER,lamp=[640,300],spot=[100,40],no=0,ended=false,swipe=null,ride=0,arrived=0,doNext=()=>{},den={size:4,floor:60,mid:50},px=6;
+const far=s=>{for(let k=0;k<6;k++){if(s<=STOPS[k].to&&s>=STOPS[k].from)return k*gap;if(k<5&&s>STOPS[k].to&&s<STOPS[k+1].from){const t=clamp((s-STOPS[k].to)/LEG);return(k+(calm?R(t):smooth(t)))*gap}}return s<0?0:5*gap};
 const nextStop=()=>{const k=STOPS.findIndex(o=>o.from>cur+.01);return k<0?5:k};
 const nose=()=>vanAt+60,waits=k=>k*gap+nose()+(vw<700?17:22),edge=p=>(p+.5)*gap+wide*.5; // where land p begins
-const aboard=who=>got[who]!=null,inside=who=>aboard(who)&&ago(got[who])>750;
+const aboard=who=>who===DON||got[who]!=null,inside=who=>who===DON||aboard(who)&&ago(got[who])>750;
+const clock=()=>part(cur,DOOR,STOPS[5].from)*NIGHT,clubAt=()=>Math.min(vanAt+72,wide-46);
+// Where each one sits in the van, feet first: four windows and the roof.
+const seat=who=>who===DON?[vanAt+15,up+16]:who===GA?[vanAt+38,up+16]:[vanAt+7+SEAT.indexOf(who)*13,up+26];
+const grid=(w,h,s)=>{px=s;if(show.width!==w||show.height!==h){show.width=w;show.height=h;show.style.width=w*s+'px';show.style.height=h*s+'px'}};
 
 function draw(){
-  g=cx;W=wide;H=tall;S=main;S.seats=[];C=LOOKS.night;steps=tune.step();
-  const d=far(cur),dawn=smooth(part(cur,STOPS[4].to+.2,STOPS[5].from)),feet=up+30;
-  for(let p=0;p<4;p++){const l=p?edge(p)-d:-1,r=p<3?edge(p+1)-d:W+1;if(r<=0||l>=W)continue;g.save();g.beginPath();g.rect(Math.max(0,R(l)),0,R(Math.min(W,r))-Math.max(0,R(l)),H);g.clip();land(p,d,up,dawn);g.restore();if(p&&l>=0)box(l,0,1,feet,0xf1ecdf)}
+  g=cx;S=main;S.seats=[];C=LOOKS.night;steps=tune.step();
+  const d=far(cur),feet=up+30,t=clock();
+  if(t>=INDOORS){grid(W=Math.ceil(vw/den.size),H=Math.ceil(vh/den.size),den.size);room(t);steps=null;return lastD=d}
+  grid(W=wide,H=tall,size);
+  for(let p=0;p<4;p++){const l=p?edge(p)-d:-1,r=p<3?edge(p+1)-d:W+1;if(r<=0||l>=W)continue;g.save();g.beginPath();g.rect(Math.max(0,R(l)),0,R(Math.min(W,r))-Math.max(0,R(l)),H);g.clip();land(p,d,up);g.restore();if(p&&l>=0)box(l,0,1,feet,0xf1ecdf)}
   for(const s of stars){const t=(now-s[2])/600;if(t<1)for(let i=0;i<9;i++)box(s[0]-t*34+i*1.6,s[1]+t*13-i*.6,1,1,mix(0xfff6d8,SKY[0],clamp(t*.6+i*.1)))}
   // The name hangs in the sky behind the ticket.
   const nx=spots[0].mid/size-d;if(torn&&nx>-70){const s=nameSize();word(SMALL,R(nx-9.5*s),logo,s,()=>0xf5ead6,0x3a427d)}
-  spots.forEach((el,k)=>{if(!k||!el.size)return;const m=el.mid/size+k*gap-d,[w,b]=el.size;if(m+w/2<0||m-w/2>W)return;for(const x of[m-w*.36,m+w*.36]){box(x,b,3,feet-b,0x4c5488);box(x+2,b,1,feet-b,0x363d6c)}});
+  spots.forEach((el,k)=>{if(!k||k>4||!el.size)return;const m=el.mid/size+k*gap-d,[w,b]=el.size;if(m+w/2<0||m-w/2>W)return;for(const x of[m-w*.36,m+w*.36]){box(x,b,3,feet-b,0x4c5488);box(x+2,b,1,feet-b,0x363d6c)}});
   for(let k=1;k<5;k++){
     const who=RIDERS[k],x=waits(k)-d;if(x<-20||x>W+20)continue;
     box(x+11,feet-17,1,17,0x8f96c8);box(x+8,feet-22,7,6,0xd9564b);box(x+9,feet-21,5,4,0xf1e4cb);box(x+11,feet-20,1,2,0xd9564b);
     if(!aboard(who)){play(who,x,feet);notes(x-9,feet-14,NAMES[who][2],k)}
   }
+  const bx=clubAt()+R(5*gap-d),lit=part(cur,STOPS[4].to,DOOR);if(bx<W+2)club(bx,feet,lit,t);
   const bump=Object.values(got).some(t=>ago(t)>750&&ago(t)<930)?1:0;
-  van(vanAt,up+bump,d/3,(1-dawn*.8)*(ago(honked)<420?2.2:1),inside);
+  const off=walkers();van(vanAt,up+bump,d/3,ago(honked)<420?2.2:t>0?.4:1,who=>inside(who)&&walked(off.indexOf(who),off.length,t)<=0);if(t>0)stroll(bx,feet,t);
   const speed=Math.abs(d-lastD);if(speed>.4)for(let i=0;i<3;i++){const t=mod(now/420+i/3,1);box(vanAt-3-t*12,feet-2-t*5-i%2,2+t*2,2+t*2,mix(0x6a6f9c,0x20244a,t))}
   lastD=d;
   if(ago(honked)<420)print('BEEP!',nose()-6,up-1,0xffd166);
-  for(const who of SEAT)if(aboard(who)){
-    const t=ago(got[who])/750,k=RIDERS.indexOf(who),tx=vanAt+2+SEAT.indexOf(who)*13+5,x0=waits(k)-d;
-    if(t<1){const e=smooth(t);art(WHOLE[who],who,R(x0+(tx-x0)*e-5),R(feet-8+(up+18-feet+8)*e-Math.sin(t*Math.PI)*13))}
+  for(const who of RIDERS)if(who!=null&&aboard(who)){
+    const t=ago(got[who])/750,k=RIDERS.indexOf(who),[tx,ty]=seat(who),x0=waits(k)-d;
+    if(t<1){const e=smooth(t);art(WHOLE[who],who,R(x0+(tx-x0)*e-5),R(feet-8+(ty-feet)*e-Math.sin(t*Math.PI)*13))}
     const f=(ago(got[who])-700)/1800;if(f>0&&f<1){const name=NAMES[who][1].toUpperCase(),l=Math.max(2,R(tx-long(name)/2-3)),y=R(up-6-f*16);box(l,y+2,3,1,0xffd166);box(l+1,y+1,1,3,0xffd166);print(name,l+6,y,0xffd166)}
   }
   hearts();
@@ -357,23 +398,34 @@ function drapes(open){
 
 // ---- the page follows the road
 function place(d){
-  spots.forEach((el,k)=>{const x=R(k*gap-d)*size,out=x+el.mid+el.half<-8||x+el.mid-el.half>vw+8;if(el.at!==x||el.out!==out){el.at=x;el.out=out;el.style.visibility=out?'hidden':'visible';if(!out)el.style.transform=`translate3d(${x}px,0,0)`}});
+  const night=clock(),talk=night>=TALK&&night<BAND_ON+.3;
+  spots.forEach((el,k)=>{
+    // The last board does not stand by the road: it comes down over the stage.
+    const x=k<5?R(k*gap-d)*size:0,y=k<5?0:-R((1-ease(part(night,BOARD,NIGHT)))*el.low),out=k<5?x+el.mid+el.half<-8||x+el.mid-el.half>vw+8:night<=BOARD;
+    if(el.at!==x+y||el.out!==out){el.at=x+y;el.out=out;el.style.visibility=out?'hidden':'visible';if(!out)el.style.transform=`translate3d(${x}px,${y}px,0)`}
+  });
+  const hi=$('hi'),said=Math.floor(part(night,TALK,TALK+.9)*HI.length);hi.style.visibility=talk?'visible':'hidden';
+  if(talk&&hi.dataset.n!=said){hi.dataset.n=said;hi.firstChild.textContent=HI.slice(0,said);hi.lastChild.textContent=HI.slice(said)}
   $('pin').style.visibility=torn&&!tk.fly?'visible':'hidden';
   // At the end the button comes late: it sits where the thumb has been tapping, and it starts all over.
   if(cur<=STOPS[5].from-.02)arrived=now;$('next').style.visibility=torn&&ago(opened)>900&&(cur<=STOPS[5].from-.02||ago(arrived)>2600||calm)?'visible':'hidden';
   // One button, always in the same place: first the animal, then the road.
   const k=STOPS.findIndex((o,k)=>k&&k<5&&cur>o.from-.04&&cur<o.to+.04),who=RIDERS[k],end=cur>STOPS[5].from-.02;
-  const[words,act]=end?['Ride again',again]:trip&&!calm?['On the road',null]:who==null||aboard(who)&&ago(got[who])>900?[WHERE[nextStop()],()=>driveTo(nextStop())]:aboard(who)?['Hop on!',null]:[`Pick up the ${NAMES[who][0]}`,()=>pickUp(who)];
+  const[words,act]=end?['Ride again',again]:trip&&!calm?[night>0?"At Seb's":'On the road',null]:night>0?['Keep going',()=>driveTo(5)]:who==null||aboard(who)&&ago(got[who])>900?[WHERE[nextStop()],()=>driveTo(nextStop())]:aboard(who)?['Hop on!',null]:[`Pick up the ${NAMES[who][0]}`,()=>pickUp(who)];
   doNext=act;if($('next').textContent!==words){$('next').textContent=words;$('next').classList.toggle('calm',end||!act);$('next').setAttribute('aria-disabled',!act)}
-  if(!ended&&cur>=STOPS[5].from-.02){ended=true;if(SEAT.every(aboard)){main.cheer=now;tune.fanfare()}}else if(ended&&cur<STOPS[4].to)ended=false;
-  tune.mix(who=>who===DON||who===GA||inside(who)?1:.32*clamp(1.05-Math.abs(RIDERS.indexOf(who)*gap-d)/gap*1.5));
+  if(!ended&&cur>=STOPS[5].from-.02){ended=true;const all=RIDERS.slice(1).filter(aboard);$('news').textContent=`Welcome to Seb's. On stage: the cat, the elephant${all.map(w=>', the '+NAMES[w][0]).join('')}.`;if(all.length===4){main.cheer=now;tune.fanfare()}}else if(ended&&cur<STOPS[4].to)ended=false;
+  const band=walkers(),lights=part(night,BAND_ON,BAND_ON+.8)*band.length;
+  // The piano is only heard at the club: from the door, then alone in the light, and then the others come in.
+  tune.mix(who=>who===MUOP?(night<=0?0:night<INDOORS?.3:night<LIGHT?.1:1):night>=INDOORS?(band.indexOf(who)>=0&&band.indexOf(who)<Math.floor(lights+.001)?1:0):inside(who)?1:.32*clamp(1.05-Math.abs(RIDERS.indexOf(who)*gap-d)/gap*1.5));
 }
 const pos=k=>k===0?0:k===5?document.documentElement.scrollHeight-vh:(STOPS[k].from+HALT/2)*vh;
 function driveTo(k){
   if(calm){scrollTo(0,pos(k));return}
   const ahead=pos(k)>scrollY,s=scrollY/vh,here=STOPS.findIndex(o=>s>=o.from&&s<=o.to);
   const a=here<0?s:ahead?(here||torn?STOPS[here].to:s):STOPS[here].from,b=ahead?STOPS[k].from:STOPS[k].to;
-  trip={a,b,k,t0:performance.now(),ms:Math.max(500,Math.abs(b-a)*2150)};
+  // Out of the club and back on the road goes fast.
+  const quick=!ahead&&a>DOOR?900:0,road=Math.abs(b-(quick?DOOR:a));
+  trip={a,b,k,quick,t0:performance.now(),ms:Math.max(500,quick+road*2150)};
 }
 addEventListener('keydown',()=>trip=null);
 // A wheel may roll freely, but the van does not stay between two stops.
@@ -634,13 +686,10 @@ function pickUp(who){
 }
 function tell(){
   $('dots').innerHTML=RIDERS.slice(1).map(w=>`<i class="${aboard(w)?'in':''}" style="--c:#${NAMES[w][2].toString(16)}"></i>`).join('');
-  const left=RIDERS.slice(1).filter(w=>!aboard(w)),n=4-left.length;
-  $('morning').textContent=n===4?'Full band. Good morning!':'Good morning';
-  $('count').textContent=n===4?'All six are playing. Your turn now.':n?`${n} of 4 picked up along the way.`:'The other four are still waiting by the road.';
-  $('back').hidden=!left.length;if(left.length){const w=left[left.length-1];$('back').textContent=`Go back for the ${NAMES[w][0]}`;$('back').onclick=()=>driveTo(RIDERS.indexOf(w))}
-  $('stamped').setAttribute('aria-label',`Your ticket, number ${no}, with ${n} of 4 stamps`);fit();
+  const w=RIDERS.slice(1).findLast(w=>!aboard(w));$('back').hidden=w==null;if(w!=null){$('back').textContent=`Go back for the ${NAMES[w][0]}`;$('back').onclick=()=>driveTo(RIDERS.indexOf(w))}
+  fit();
 }
-function again(){for(const w in got)delete got[w];clearTimeout(ride);tune.stop();torn=false;opened=NEVER;trip=swipe=null;ended=false;main.cheer=NEVER;fresh();newTicket();$('ticket').style.visibility='';$('gate').classList.remove('in','hush');$('hint').textContent=HINT();tell();cur=0;scrollTo(0,0);stub.focus({preventScroll:true});if(calm)render()}
+function again(){for(const w in got)delete got[w];clearTimeout(ride);tune.stop();torn=false;opened=NEVER;trip=swipe=null;ended=false;main.cheer=NEVER;$('news').textContent='';fresh();newTicket();$('ticket').style.visibility='';$('gate').classList.remove('in','hush');$('hint').textContent=HINT();tell();cur=0;scrollTo(0,0);stub.focus({preventScroll:true});if(calm)render()}
 const fresh=()=>no=1000+Math.floor(Math.random()*9000);
 $('next').onclick=()=>doNext?.();
 $('sound').onclick=()=>{tune.hush(!tune.off);$('sound').setAttribute('aria-pressed',!tune.off)};
@@ -650,20 +699,20 @@ const honk=()=>{honked=now;tune.honk();if(calm)render()};
 const point=(e,el,s)=>{const b=el.getBoundingClientRect();return[(e.clientX-b.left)/s,(e.clientY-b.top)/s]},on=(s,x,y)=>[...s.seats].reverse().find(([,l,t,w,h])=>x>=l-1&&x<l+w+1&&y>=t-1&&y<t+h+1)?.[0];
 const landAt=(x,d)=>{let p=0;for(let q=1;q<4;q++)if(x>=edge(q)-d)p=q;return p},house=(x,y,d)=>landAt(x,d)===3&&y>up+12&&y<up+30?Math.floor((Math.floor(x)+Math.floor(d*.5))/7):null;
 show.onclick=e=>{
-  const[x,y]=point(e,show,size),d=far(cur),who=on(main,x,y);
+  const[x,y]=point(e,show,px),d=far(cur),who=on(main,x,y),out=clock()<INDOORS;
   if(!torn&&who==null){nudge();return}
   if(who!=null){if(RIDERS.includes(who)&&!aboard(who)&&far(cur)>1)pickUp(who);else{main.poked[who]=now;tune.blip(who)}}
+  else if(!out)return;
   else if(x>vanAt&&x<nose()&&y>up+15&&y<up+36)honk();
   else if(house(x,y,d)!=null){const n=house(x,y,d);LIT.has(n)?LIT.delete(n):LIT.add(n);tune.blip(mod(n,6))}
   else if(y<up+12){stars.push([x,y,now]);if(stars.length>8)stars.shift();tune.star()}
   if(calm)render();
 };
-addEventListener('pointermove',e=>{lamp=[e.clientX,e.clientY];if(e.target===show){const[x,y]=point(e,show,size);show.classList.toggle('on',on(main,x,y)!=null||(x>vanAt&&x<nose()&&y>up+15&&y<up+36)||house(x,y,far(cur))!=null)}});
+addEventListener('pointermove',e=>{lamp=[e.clientX,e.clientY];if(e.target===show){const[x,y]=point(e,show,px);show.classList.toggle('on',on(main,x,y)!=null||clock()<INDOORS&&(x>vanAt&&x<nose()&&y>up+15&&y<up+36||house(x,y,far(cur))!=null))}});
 
 // ---- paper
-function stampAt(x,y,who){const c=who==null?0xcbb488:[0x9c3a38,0x1c4f4b,0x2f4f7a,0x5a3018][SEAT.indexOf(who)];for(let a=0;a<44;a++){const t=a/44*Math.PI*2;if(who!=null||a%4<2)box(x+R(Math.cos(t)*7.4),y+R(Math.sin(t)*7.4),1,1,c)}if(who!=null){for(let j=-6;j<7;j++){const h=Math.floor(Math.sqrt(43-j*j));box(x-h,y+j,h*2+1,1,c)}WHOLE[who].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')box(x-5+i,y-4+j,1,1,COLORS[who][ch])}))}}
-function sheet(id,w,fn,h=45){const c=$(id),z=id==='stamped'?st:t;c.width=w;c.height=h;c.style.width=w*z+'px';c.style.height=h*z+'px';onto(c.getContext('2d'),w,h,fn)}
-let t=5,st=4;
+function sheet(id,w,fn,h=45){const c=$(id);c.width=w;c.height=h;c.style.width=w*t+'px';c.style.height=h*t+'px';onto(c.getContext('2d'),w,h,fn)}
+let t=5;
 const teeth=()=>{for(let i=0;i<42;i++)if((i>>1)%2)g.clearRect(87,i,1,1);else box(87,i,1,1,0xb99a6c)};
 const blank=(x,w)=>{box(x,0,w,42,0xf1e4cb);box(x,0,w,3,0xd9564b);box(x,39,w,3,0xd9564b)};
 function plain(w){blank(0,w);g.clearRect(0,17,3,8);word(SMALL,8,6,2,()=>0x9c3a38,0xd8c6a4)}
@@ -676,7 +725,6 @@ function counter2(y,h){page(y+h+1);box(0,y+h-3,72,4,0xd9564b);g.clearRect(32,y+h
 function paper(){
   const was=S;S=main;
   if(stand){sheet('body',72,()=>front2(CUT),CUT);sheet('torn',72,()=>counter2(0,SL),SL)}else{sheet('body',90,()=>{front(88);teeth()});sheet('torn',40,()=>{counter(0,39);for(let i=0;i<42;i++)if((i>>1)%2)box(0,i,1,1,0xb99a6c);else g.clearRect(0,i,1,1)})}
-  sheet('stamped',89,()=>{plain(88);teeth();const now=new Date,two=n=>String(n).padStart(2,'0');print('NO '+no,54,8,0x5a3018);print(two(now.getDate())+'.'+two(now.getMonth()+1)+'.'+two(now.getFullYear()%100),54,15,0x5a3018);RIDERS.slice(1).forEach((w,i)=>stampAt(17+i*18,30,aboard(w)?w:null))});
   const s=$('stub').style,k=$('ticket').style,name=nameSize()*size;s.left=stand?0:CUT*t+'px';s.top=stand?CUT*t+'px':0;S=was;
   // Torn, the ticket leaves its place to the name in the sky.
   k.width=(torn?19*name:stand?ROWS*t:(CUT+SL)*t)+'px';k.height=(torn?9*name:stand?(CUT+SL)*t:45*t)+'px';k.marginBottom=!torn&&stand?14*Math.max(3,Math.min(t,6))+'px':'';
@@ -690,22 +738,31 @@ const track=()=>$('track').style.height=torn?(STOPS[5].to+1)*vh+'px':0;
 function fit(){
   const box=$('world').getBoundingClientRect();vw=document.documentElement.clientWidth;vh=box.height;if(shape()&&!torn&&tk)newTicket();if(!torn)$('hint').textContent=HINT();
   const short=vh<480&&vw>560;document.documentElement.classList.toggle('short',short);size=short?2:Math.max(1,Math.floor(Math.min(vw/112,vh/125,9)));wide=Math.ceil(vw/size);tall=Math.ceil(vh/size);up=tall-30-Math.max(11,Math.ceil((short?48:64)/size));gap=R(Math.max(wide*1.5,250));vanAt=wide<150?5:R(wide*.22);
-  show.width=wide;show.height=tall;show.style.width=wide*size+'px';show.style.height=tall*size+'px';
+  show.width=0;
   fine=Math.min(devicePixelRatio||1,2);ov.width=Math.round(vw*fine);ov.height=Math.round(vh*fine);ov.style.width=vw+'px';ov.style.height=vh+'px';inked=false;
   track();
   const foot=(up-1)*size-10,high=short?8:vw<760?66:62,aside=2*($('bar').offsetWidth+36),dpr=devicePixelRatio||1;let room=foot-high;$('toast').style.top=$('bar').offsetTop+$('bar').offsetHeight+10+'px';
   // Behind a closed curtain nothing needs the lower half, so the ticket gets it.
   t=3;paper();const hall=vh-(short?8:15)*size,gate=$('gate'),rest=(gate.offsetHeight-$('ticket').offsetHeight)/(+gate.style.zoom||1),free=hall-(short?8:stand?high:20)-rest;
-  t=Math.max(1,Math.floor(Math.min(...(stand?[vw*.76/72,free/(CUT+SL),6]:[(vw-(short?232:0))*(vw<760?.82:.62)/126,free/45,8]))*dpr)/dpr);st=short?2:Math.floor(Math.min(vw<760?vw*.62/88:4.4,room*.3/42)*dpr)/dpr;paper();
+  t=Math.max(1,Math.floor(Math.min(...(stand?[vw*.76/72,free/(CUT+SL),6]:[(vw-(short?232:0))*(vw<760?.82:.62)/126,free/45,8]))*dpr)/dpr);paper();
   const inner=lk.parentElement.clientWidth;mini.s=Math.max(1,Math.floor(Math.min(inner/98,room*.5/44)));mini.w=Math.ceil(inner/mini.s);lk.width=mini.w;lk.height=44;lk.style.width=mini.w*mini.s+'px';lk.style.height=44*mini.s+'px';
   // A board that is narrow enough goes up between the edge and the buttons, so low screens get bigger boards.
-  spots.forEach((el,k)=>{const b=el.firstElementChild;let h,w,z=1,top;for(top of short||vw<760?[high]:[16,high]){room=(k||torn?foot:hall)-top;el.style.setProperty('--room',room);b.style.zoom=1;h=b.offsetHeight;w=b.offsetWidth;if(w<=vw-aside)break}if(h>room){z=room/h;b.style.zoom=z}const y=top+Math.max(0,(room-h*z)/2);el.style.top=y+'px';el.half=w*z/2;el.mid=short?12+el.half:vw/2;el.size=[w*z/size,(y+h*z)/size];el.at=null;if(!k)logo=R((y+$('ticket').offsetTop*z)/size)+1});shown=-1;
+  spots.forEach((el,k)=>{const b=el.firstElementChild;let h,w,z=1,top;for(top of short||vw<760?[high]:[16,high]){room=(k?k<5?foot:vh-150-top:torn?foot:hall)-top;el.style.setProperty('--room',room);b.style.zoom=1;h=b.offsetHeight;w=b.offsetWidth;if(w<=vw-aside)break}if(k===5)room=seats(top,h);if(h>room){z=room/h;b.style.zoom=z}const y=k<5?top+Math.max(0,(room-h*z)/2):top;el.style.top=y+'px';el.half=w*z/2;el.low=y+h*z+20;el.mid=short?12+el.half:vw/2;el.size=[w*z/size,(y+h*z)/size];el.at=null;if(!k)logo=R((y+$('ticket').offsetTop*z)/size)+1});shown=-1;
+  // The cat speaks just above its head.
+  const w=Math.min(Math.ceil(vw/den.size),112),cat=(den.mid-w/2+w*.83)*den.size,hi=$('hi');hi.lastChild.textContent=HI;hi.firstChild.textContent='';hi.dataset.n=0;
+  hi.style.transform=`translate(${R(clamp(cat+42-hi.offsetWidth,10,vw-hi.offsetWidth-10))}px,${R((den.floor-13)*den.size-hi.offsetHeight-20)}px)`;
+}
+// How big the stage is and where its floor lies, so that the board fits over the heads of the back row. Returns the room for the board.
+function seats(top,h){
+  const low=vh-(vw<760?66:58),head=28;let s=Math.max(2,Math.floor(Math.min(vw/86,vh/84,9)));
+  while(s>2&&low-head*s-top-8<h*.86)s--;
+  const floor=clamp(top+h+8+head*s,vh*.74,low);den={size:s,floor:Math.floor(floor/s),mid:R(Math.ceil(vw/s)/2)};return floor-head*s-top-8;
 }
 let beatAt=0,was=0;
 function render(){const d=draw();place(d);shown=cur;if(Math.abs(2*gap-d)<gap)lookNow()}
 function loop(ms){
   requestAnimationFrame(loop);const dt=Math.min(100,ms-was);was=ms;if(!calm)now=ms+9000;
-  if(trip){const q=clamp((ms-trip.t0)/trip.ms);cur=trip.a+(trip.b-trip.a)*q;scrollTo(0,cur*vh);if(q>=1){const k=trip.k;trip=null;cur=pos(k)/vh;scrollTo(0,pos(k))}}
+  if(trip){const past=ms-trip.t0,q=clamp(past/trip.ms),o=trip.quick;cur=past<o?trip.a+(DOOR-trip.a)*smooth(past/o):o?DOOR+(trip.b-DOOR)*clamp((past-o)/(trip.ms-o)):trip.a+(trip.b-trip.a)*q;scrollTo(0,cur*vh);if(q>=1){const k=trip.k;trip=null;cur=pos(k)/vh;scrollTo(0,pos(k))}}
   else{const to=scrollY/vh;cur=calm||Math.abs(to-cur)<.0005?to:cur+(to-cur)*(1-Math.exp(-dt/90))}
   tear(Math.min(dt,34));focus+=((tk.off&&!torn?1:0)-focus)*(1-Math.exp(-dt/60));
   if(!calm&&!torn){const aim=tk.off&&tk.mid||lamp,k=1-Math.exp(-dt/(tk.off?45:120)),to=[aim[0]/size,aim[1]/size];spot=[spot[0]+(to[0]-spot[0])*k,spot[1]+(to[1]-spot[1])*k]}
