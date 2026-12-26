@@ -59,7 +59,7 @@ public partial class App
         AgeWords(Math.Min(bar + 4, H - 3), Mix(theme.Drape, 0xffffff, 0.6), H >= 32);
     }
 
-    // Every 90 days or so there may be a newer one. juke does not ask GitHub by itself.
+    // For who turned the updates off, or whose juke cannot reach GitHub: every 90 days or so there may be a newer one.
     void AgeWords(int y, int color, bool where = true)
     {
         if (age == 0) return;
@@ -152,7 +152,7 @@ public partial class App
         Text(3, y++, Cut(music.Track.Album, 25), theme.Dim);
         Like(3, ++y);
         Volume(3, ++y, theme.Text, true);
-        var hint = Math.Max(y + 2, H - 14);
+        var hint = Math.Max(y + 2, H - 15);
         foreach (var (key, name, press) in Hints(H - 4 - hint, _ => 1))
         {
             var label = $"[{key.ToUpperInvariant()}]";

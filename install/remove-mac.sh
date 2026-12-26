@@ -7,7 +7,7 @@ main() {
   for name in juke juke-player; do
     if [ "$(readlink "$HOME/.local/bin/$name")" = "$home/app/juke" ]; then rm -f "$HOME/.local/bin/$name"; fi
   done
-  rm -rf "$home/app/juke" "$home/soloist" "$home/data/soloist" "$home/data/settings.json"* "$home/data/signin.bin"* "$home/data/open.lock" "$home/.DS_Store"
+  rm -rf "$home/app/juke" "$home/app/new-juke" "$home/app/"*.old "$home/soloist" "$home/data/soloist" "$home/data/settings.json"* "$home/data/signin.bin"* "$home/data/open.lock" "$home/.DS_Store"
   rmdir "$home/app" "$home/data" "$home" 2> /dev/null
   if [ -f "$HOME/.zprofile" ]; then sed -i '' '/# juke$/d' "$HOME/.zprofile"; fi
   echo "juke is gone."

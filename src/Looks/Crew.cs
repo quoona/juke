@@ -266,7 +266,7 @@ public partial class App
     void CoverArt(int x, int y, int cells)
     {
         if (!moving && CoverFor(cells) is byte[] sixel) { screen.Image(x, y, cells, cells / 2, sixel); return; }
-        if (Screen.Takes == Screen.Art.None && tones.ContainsKey(music.Track.CoverUrl)) { Sleeve(x, y, cells); return; }
+        if (Screen.Takes == Screen.Art.None && tones.ContainsKey(music.Track.CoverUrl)) { NoCover(x, y, cells); return; }
         var (py, card, blank) = (y * 2, Mix(theme.Line, ToneOf(music.Track), 0.18), music.Track.CoverUrl == "");
         Block(x + 1, py, cells - 2, cells, card);
         Block(x, py + 1, cells, cells - 2, card);
@@ -277,27 +277,17 @@ public partial class App
                 if (Sprites.Pair[r][c] == 'T') Block(x + (cells - Sprites.Pair[r].Length * scale) / 2 + c * scale, py + (cells - Sprites.Pair.Length * scale) / 2 + r * scale, scale, scale, Mix(card, ToneOf(music.Track), 0.45));
     }
 
-    // Where the terminal takes no pictures: a sleeve of juke's own, the same one for an album each time. Only its colour is from the cover,
-    // because Spotify wants the cover as it is or not at all. The last line says where to see it.
-    void Sleeve(int x, int y, int cells)
+    // Where the terminal takes no pictures. Spotify wants its cover as it is or not at all, so juke draws nothing of its own here:
+    // only the colour of the cover, and where to see it.
+    void NoCover(int x, int y, int cells)
     {
-        const int night = 0x0b0a12;
-        var (py, tone, scale, who, ground) = (y * 2, ToneOf(music.Track), Math.Max(1, (cells - 2) / 10), music.Track.Sleeve % 6, music.Track.Sleeve / 6);
-        var (deep, lit, floor) = (Mix(tone, night, 0.62), Mix(tone, night, 0.3), cells - 2);
-        for (var j = 0; j < cells; j++)
-            for (var i = 0; i < cells; i++)
-            {
-                if (i % (cells - 1) == 0 && j % (cells - 1) == 0) continue;
-                // The grounds are drawn for 22 by 22: the sun, stripes, the moon and stars, a hill.
-                var (u, v) = (i * 22.0 / cells, j * 22.0 / cells);
-                var on = ground switch { 0 => double.Hypot(u - 10.5, v - 8.5) < 8.6, 1 => (i + j) % 6 < 3, 2 => (i * 7 + j * 13) % 23 == 0 || double.Hypot(u - 17.5, v - 3) < 2.4, _ => v > 9 + Math.Sin(u / 3) * 2 };
-                screen.Pixel(x + i, py + j, j >= floor ? night : on ? lit : deep);
-            }
-        var rows = Sprites.Bare[who];
-        Art(rows, who, x + (cells - rows[0].Length * scale) / 2, py + Math.Max(0, floor - rows.Length * scale - 1), scale);
+        var card = Mix(ToneOf(music.Track), 0x0b0a12, 0.62);
+        Block(x + 1, y * 2, cells - 2, cells, card);
+        Block(x, y * 2 + 1, cells, cells - 2, card);
         if (scene != Scene.Main) return;
-        var words = cells < 20 ? "[O] cover" : "[O] see the cover";
-        Text(x + (cells - words.Length) / 2, y + cells / 2 - 1, words, Mix(tone, 0xf5ead6, 0.55));
+        var light = Mix(ToneOf(music.Track), 0xf5ead6, 0.55);
+        string[] words = cells < 20 ? ["[O] cover"] : ["This terminal", "shows no covers", "", "[O] see the cover"];
+        for (var i = 0; i < words.Length; i++) Text(x + (cells - words[i].Length) / 2, y + (cells / 2 - words.Length) / 2 + i, words[i], light);
     }
 
     readonly Dictionary<(int, int), byte[]> marks = [];
@@ -419,8 +409,8 @@ public partial class App
         if (typing) return [("Enter", "play", () => Press(ConsoleKey.Enter)), ("↑ ↓", "choose", () => Press(ConsoleKey.DownArrow)), ("Esc", "close", () => Press(ConsoleKey.Escape))];
         (string, string, Action) Key(string key, string name) => (key, name, () => Press(key == "Space" ? ' ' : char.ToLowerInvariant(key[0])));
         List<(string, string, Action)> all = [Key("Space", music.Playing ? "pause" : "play"), Key("N", "next"), Key("B", "back"), Key("/", "search"), Key("A", "queue"), Key("L", liked == true ? "unlike" : "like"),
-            Key("M", settings.Crew ? "hide crew" : "show crew"), Key("O", "open in Spotify"), Key("?", "all keys"), ("Esc", !menu ? "settings" : theme == Theme.Pandan ? "close settings" : "close", () => (menu, sure) = (!menu, false))];
-        if (settings.Crew && !Crew) all.RemoveAt(6);
+            Key("F", "immersive"), Key("O", "open in Spotify"), Key("M", settings.Crew ? "hide crew" : "show crew"), Key("?", "all keys"), ("Esc", !menu ? "settings" : theme == Theme.Pandan ? "close settings" : "close", () => (menu, sure) = (!menu, false))];
+        if (settings.Crew && !Crew) all.RemoveAt(8);
         return all;
     }
 

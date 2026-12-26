@@ -11,6 +11,7 @@ public partial class App
     void OnMouse(Screen.Input at)
     {
         if (scene == Scene.Open) { Skip(); return; }
+        if (at.Wheel != 0 && immersed) return;
         if (at.Wheel != 0 && menu && scene == Scene.Main && solo < 0 && Roomy) { OnMenuKey(at.Wheel > 0 ? ConsoleKey.UpArrow : ConsoleKey.DownArrow); return; }
         if (at.Wheel != 0) { if (scene == Scene.Main && solo < 0 && Roomy) row = Math.Clamp(row - Math.Sign(at.Wheel) * 3, 0, Math.Max(0, RowCount - 1)); return; }
         if (solo >= 0) { if (now - soloAt > 450) solo = -1; return; }
@@ -37,6 +38,7 @@ public partial class App
     {
         var (key, ch) = (info.Key, info.KeyChar);
         if (info.Modifiers.HasFlag(ConsoleModifiers.Control) && key == ConsoleKey.C) { Leave(); return; }
+        if (scene is Scene.Welcome or Scene.Player) (poked, pokedAt) = (Sprites.Coc, now);
         switch (scene)
         {
             case Scene.Welcome: OnWelcomeKey(key, ch); return;
@@ -55,6 +57,13 @@ public partial class App
         }
         if (help) { help = false; return; }
         if (typing) { OnTyped(key, ch); return; }
+        if (immersed && key == ConsoleKey.Enter && FixTrouble()) return;
+        if (immersed && (ch == '\0' || !" nb,.+=-srlo".Contains(char.ToLowerInvariant(ch)) || ch is 'l' or 'L' && NoApp))
+        {
+            // What is not about the music needs the lists again, and so does a like without an app at Spotify: it asks for one.
+            Surface();
+            if (key is ConsoleKey.Escape or ConsoleKey.Enter || ch is 'f' or 'F') return;
+        }
         if (menu && Roomy && OnMenuKey(key, ch)) return;
         if (key == ConsoleKey.Enter && FixTrouble()) return;
 
@@ -89,10 +98,16 @@ public partial class App
             case '?': help = Roomy; break;
             case 'm': settings.Crew = !settings.Crew; Say(settings.Crew ? Crew || !Roomy ? "Crew is back" : "The crew needs a bigger window" : "Crew hidden"); Remember(); break;
             case 't': Wear(Theme.All[(Array.IndexOf(Theme.All, theme) + 1) % 3]); Remember(); break;
+            case 'f': if (Roomy) Immerse(); else Say("That needs a bigger window"); break;
             case 'o': OpenInSpotify(); break;
+            case 'u': GetNewer(); break;
             case 'k' when soloist.Health == Health.NoKey: GiveKey(); break;
             case 'q': Leave(); break;
         }
+        // The other looks have a place for these, the immersive one has not.
+        if (immersed && ch is '+' or '=' or '-') Say($"Volume {music.Volume}");
+        if (immersed && ch is 's' or 'S') Say("SHUFFLE " + (music.Shuffle ? "ON" : "OFF"));
+        if (immersed && ch is 'r' or 'R') Say(RepeatWord);
     }
 
     // Enter goes to the trouble first: it is what the top line asks for.
@@ -171,6 +186,7 @@ public partial class App
     void OnWelcomeKey(ConsoleKey key, char ch)
     {
         if (char.ToLowerInvariant(ch) == 'q') Leave();
+        if (char.ToLowerInvariant(ch) == 't') Store.Show(Terms);
         if (key != ConsoleKey.Enter) return;
         // It comes while the first thing is being done.
         if (soloist.Fetching == null && (!File.Exists(Soloist.Exe) || soloist.Health == Health.Expired)) GetPlayer();

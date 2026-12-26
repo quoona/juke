@@ -49,7 +49,9 @@ class Checks(string[] args)
     readonly World world = new();
     readonly string folder = Path.Combine(Path.GetTempPath(), "jukecheck-" + Environment.ProcessId);
     readonly string pictures = args.SkipWhile(a => a != "--pictures").Skip(1).FirstOrDefault() ?? "";
-    readonly string app = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "app", Windows ? "juke.exe" : "juke"));
+    static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")), Name = OperatingSystem.IsWindows() ? "juke.exe" : "juke";
+    string app = Path.Combine(Root, "app", Name);
+    string version = File.ReadAllText(Path.Combine(Root, "src", "Juke.csproj")).Split("<Version>")[1].Split('<')[0];
     static readonly bool Windows = OperatingSystem.IsWindows();
     static readonly string Player = Windows ? "soloist.exe" : "soloist";
     Terminal term = null!;
@@ -127,6 +129,7 @@ class Checks(string[] args)
             if (part == "crew" && Environment.GetEnvironmentVariable("JUKE_SEATS") == null) Environment.SetEnvironmentVariable("JUKE_SEATS", "3");
             if (part is "coffee" or "rounds") Environment.SetEnvironmentVariable("JUKE_MINUTE", part == "coffee" ? "600" : "400");
             if (part == "hours") Environment.SetEnvironmentVariable("JUKE_HOUR", "2");
+            if (part == "update") PutOldOne();
             if (part == "setup") Setup(); else Ready();
             switch (part)
             {
@@ -135,6 +138,7 @@ class Checks(string[] args)
                 case "elsewhere": Elsewhere(); break;
                 case "troubles": Troubles(); break;
                 case "stage" or "sunrise" or "nightdrive": Look(part); break;
+                case "immersive": Immersive(); break;
                 case "plain": Plain(); break;
                 case "crew": Crew(); break;
                 case "hours": Hours(); break;
@@ -143,6 +147,7 @@ class Checks(string[] args)
                 case "coffee": Coffee(); break;
                 case "rounds": Rounds(); break;
                 case "restart": Restart(); break;
+                case "update": Renew(); break;
                 case "first": First(); break;
                 case "rough": Rough(); break;
                 case "cost": Cost(); break;
@@ -161,7 +166,7 @@ class Checks(string[] args)
         return failed == 0 ? 0 : 1;
     }
 
-    void WriteSettings(string look) => File.WriteAllText(Path.Combine(folder, "data", "settings.json"), $$"""{"ClientId":"0123456789abcdef0123456789abcdef","Look":"{{look}}","PlayerReady":true}""");
+    void WriteSettings(string look) => File.WriteAllText(Path.Combine(folder, "data", "settings.json"), $$"""{"ClientId":"0123456789abcdef0123456789abcdef","Look":"{{look}}","PlayerReady":true,"Ran":"{{version}}"}""");
 
     // Set up before, the window open and the first song playing.
     void Ready()
@@ -183,15 +188,13 @@ class Checks(string[] args)
         if (args[0] != "rough") Key(LeftKey); // To up next.
     }
 
-    // A terminal that takes no pictures: juke draws a sleeve itself, and says where the real cover is.
+    // A terminal that takes no pictures: juke says so, and where the cover is. It draws nothing in its place.
     void Plain()
     {
         const string note = "[O] see the cover";
-        string Sleeve() { var (x, y) = term.Find(note); return x < 0 ? "" : term.Look(x - 2, y - 10, 22, 10); }
-        void Start(int song) { world.Start(world.Mixes[0], song, "juke", true, 30_000); See(world.Songs[song].Title); Thread.Sleep(1500); See(note); }
-        Start(4); var first = Sleeve(); Shot("plain-stage");
+        world.Start(world.Mixes[0], 4, "juke", true, 30_000); See(world.Songs[4].Title); See(note); See("shows no covers"); Shot("plain-stage");
         See("Spotify"); Ok(term.Images == 0, "no picture is sent");
-        Start(1); Ok(Sleeve() != first, "another album, another sleeve"); Start(4); Ok(Sleeve() == first, "an album keeps its sleeve");
+        Ok(term.Lower == (Environment.GetEnvironmentVariable("TERM_PROGRAM") == "Apple_Terminal"), "the lower half block is only for the Terminal of macOS");
         Key("o"); Ok(Until(() => Opened("https://open.spotify.com/track/" + world.Songs[4].Id)), "O opens the song, with its cover");
         Key("?", 200); See("All keys"); See(Windows ? "Covers show in Windows Terminal 1.22 or newer" : "Covers show in iTerm2, Ghostty, Kitty and WezTerm"); Shot("plain-help"); Key("?", 200);
         foreach (var look in new[] { "sunrise", "nightdrive", "stage" })
@@ -200,6 +203,7 @@ class Checks(string[] args)
             foreach (var (w, h) in new[] { (96, 30), (110, 30), (150, 45), (124, 36) }) { term.Resize(w, h); Thread.Sleep(500); See("[O] "); See("cover"); if (w != 124) Shot($"plain-{look}-{w}"); }
             Key("m", 700); See("cover"); Shot($"plain-{look}-alone"); Key("m", 700);
         }
+        Key("f", 700); See("[O] cover"); See("Spotify"); Shot("plain-immersive"); Key("f", 300);
         Ok(term.Images == 0, "still no picture");
         if (!Windows) return; // There juke goes by the name of the terminal and asks nothing.
         Key("q"); Ok(Until(() => term.App.HasExited), "Q closes it"); term.Dispose(); Open(answer: ""); See(note, 12_000); Ok(term.Images == 0, "one that says nothing gets no pictures");
@@ -213,7 +217,7 @@ class Checks(string[] args)
         Environment.SetEnvironmentVariable("JUKE_SPOTIFY", "1");
         Open();
         const string asks = "API key:";
-        See("Two small things", 5000); See("Have ready"); See("Spotify on this computer, where you are signed in"); Shot("setup0"); term.Resize(80, 24); See("when you want them"); term.Resize(124, 36); See("Have ready");
+        See("Two small things", 5000); See("Have ready"); See("Spotify on this computer, where you are signed in"); Shot("setup0"); Key("t", 200); Ok(Until(() => Opened("/TERMS.md")), "T opens the terms"); See("Have ready"); term.Resize(80, 24); See("when you want them"); term.Resize(124, 36); See("Have ready");
         if (term.App.HasExited) throw new InvalidOperationException("It does not start.");
         // The player comes by itself. This time it gets stuck on the way.
         world.Stuck = true; Key(Enter); See("Get a key for the player");
@@ -405,7 +409,8 @@ class Checks(string[] args)
         world.NetDown = false; Key(Enter); Ok(Until(() => !term.Has("NO CONNECTION")), "Enter tries again"); See("Back online"); Key(" ", 200); Ok(world.Playing, "and plays on");
         var pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid")));
         Process.GetProcessById(pid).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); Thread.Sleep(900); Shot("stage-stopped");
-        Key(Enter, 300); Ok(Until(() => !term.Has("PLAYER STOPPED"), 6000), "Enter starts the player again"); Thread.Sleep(1200);
+        var ill = Path.Combine(folder, "data", "soloist", "ill"); File.WriteAllText(ill, ""); Key(Enter); See("error: no sound device", 6000); Thread.Sleep(3000); See("error: no sound device"); See("PLAYER STOPPED"); Shot("stage-why"); File.Delete(ill);
+        Key(Enter, 300); Ok(Until(() => !term.Has("PLAYER STOPPED"), 6000), "Enter starts the player again"); Never("no sound device", "once it runs"); Thread.Sleep(1200);
         Key(" "); Ok(Until(() => world.Active == "juke" && world.Playing, 6000), "space picks the song up here"); Same("picked up");
         pid = int.Parse(File.ReadAllText(Path.Combine(folder, "data", "soloist", "soloist.pid"))); Process.GetProcessById(pid).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); Pack();
         Key(Enter); See("PLAYER MISSING", 5000); Key(Enter); Ok(Until(() => !term.Has("PLAYER MISSING") && !term.Has("GETTING THE PLAYER") && !term.Has("PLAYER STOPPED"), 15000), "Enter gets a player that is gone"); Thread.Sleep(1200);
@@ -455,6 +460,42 @@ class Checks(string[] args)
         string[] looks = ["stage", "sunrise", "nightdrive"];
         for (var i = 1; i < 4; i++) { Key("t", 700); var next = looks[(Array.IndexOf(looks, look) + i) % 3]; Ok(Shown() == next, "T goes to " + next); }
         Same("after trying all looks");
+    }
+
+    // F: the night drive over the whole window. The music keys work in there, the others lead back out.
+    void Immersive()
+    {
+        world.Start(world.Mixes[0], 0, "juke", true, 60_000); Thread.Sleep(1500);
+        bool Shown() => !term.Has("UP NEXT") && !term.Has("@juke >") && !term.Has("all keys");
+        Key("f", 700); Ok(Shown(), "F leaves only the drive"); See("Pandan Rain"); See("Coc and the Puddles"); See("F goes back"); Shot("immersive");
+        Ok(Until(() => term.ArtShown(3, 29, 12, 6) == 1), "with the whole cover"); Marked(18, 33, "in the immersive drive"); See("next  " + world.Songs[1].Title); See(" / 3:48");
+        Key("n", 900); Same("next in the immersive drive"); Shot("immersive-next"); Ok(Shown(), "next stays in there");
+        Key("+", 200); See("Volume 70"); Ok(Shown(), "volume too");
+        Key("s", 200); See("SHUFFLE ON"); Key("s", 200); See("SHUFFLE OFF"); Key("l", 300); See("Added to Liked"); Ok(Shown(), "shuffle and a like");
+        Thread.Sleep(900); var don = term.Spot(0x9fb3cc, 28); Never("!", "before a click"); Click((int)don.X, (int)don.Y / 2); See("!", 400); Shot("immersive-jump"); Thread.Sleep(600);
+        var (x, y) = (62, 26); Click(x, y); Thread.Sleep(200); Ok(Math.Abs(world.Position / (double)world.Current!.Ms - 0.5) < 0.05, $"a click on the kerb seeks ({world.Position / (double)world.Current.Ms:0.00})");
+        Key(" ", 700); Ok(!world.Playing && Shown(), "Space pauses"); Shot("immersive-rolls"); Thread.Sleep(2600); Shot("immersive-paused");
+        Key(" ", 1500); Ok(world.Playing && Shown(), "and plays on"); Shot("immersive-on"); Key(" ", 300); Key(" ", 300);
+        foreach (var (w, h) in new[] { (96, 30), (110, 32), (200, 60), (124, 36) }) { term.Resize(w, h); Thread.Sleep(600); var strip = w == 200 ? 9 : 6; See(world.Current!.Artist); Ok(term.Has(world.Current.Title) == (w != 200), $"the name in plain letters, or in large ones, at {w} x {h}"); Ok(Until(() => term.ArtShown(3, h - strip - 1, strip * 2, strip) == 1), $"the cover at {w} x {h}"); if (w != 124) Shot($"immersive-{w}"); }
+        // Every song has a sign in the sky. Its last lines are there just before the end.
+        for (var i = 0; i < 6; i++)
+        {
+            var song = world.Mixes[0].Songs[i]; world.Start(world.Mixes[0], i, "juke", true, 1000); See(song.Artist); Thread.Sleep(500); var before = term.Spot(0x7d89cc, 24).Count;
+            world.Start(world.Mixes[0], i, "juke", true, song.Ms * 95 / 100); Ok(before == 0 && Until(() => term.Spot(0x7d89cc, 24).Count > 40, 2500), $"{song.Title}: the sign is whole at the end"); Shot($"immersive-sign{i}");
+        }
+        // In a large window the name is large, with all its marks.
+        world.Start(world.Mixes[0], 3, "juke", true, 178_500); term.Resize(200, 60); See("Muop"); Ok(Until(() => !term.Has(world.Songs[3].Title)), "a name with marks in large letters"); Thread.Sleep(1500); Shot("immersive-large"); term.Resize(124, 36);
+        world.Start(world.Mixes[0], 1, "juke", true, 60_000); Thread.Sleep(900);
+        // A cover that did not come is asked for again.
+        world.NoCovers = true; Key("n", 1500); Ok(term.ArtShown(3, 29, 12, 6) == 0, "no cover"); world.NoCovers = false; Ok(Until(() => term.ArtShown(3, 29, 12, 6) == 1, 10_000), "it comes with the second try");
+        Key("f", 700); See("@juke >"); Same("back on the stage"); Ok(Until(() => term.ArtShown(3, 2, 22, 11) == 1), "with its cover");
+        Key("f", 500); Key(Esc, 500); See("@juke >"); Never("/set ", "Esc only goes back"); Key("f", 500); Key("/", 300); Type("rain"); See("Pandan Rain"); See("> /search"); Key(Esc, 200); Key(LeftKey); Key(LeftKey); Key(LeftKey, 300);
+        Key("f", 500); Key("t", 700); Ok(term.Has("Volume "), "T changes the look it came from"); Key("t", 500);
+        // Paused before F: the cart is there already. A window that gets too small shows the small one, and nothing is lost.
+        Key(" ", 1200); Key("f", 400); Shot("immersive-parked"); term.Resize(52, 9); See("Space play"); term.Resize(124, 36); See("UP NEXT"); Key(" ", 300);
+        Key("f", 500); var died = PlayerId; Process.GetProcessById(died).Kill(); world.DropLines(); world.GiveTo(null); See("PLAYER STOPPED"); Ok(Shown(), "says so in there"); Thread.Sleep(900); Shot("immersive-stopped");
+        Key(Enter, 300); Ok(Until(() => !term.Has("PLAYER STOPPED"), 6000), "Enter starts the player again"); Ok(Shown(), "and stays in there");
+        var saved = File.ReadAllText(Path.Combine(folder, "data", "settings.json")); Ok(saved.Contains("\"Look\": \"nightdrive\""), "keeps the look that was chosen: " + saved);
     }
 
     // Who stands where, and what happens when somebody is clicked. Everyone is known by a colour that no one else has.
@@ -576,7 +617,7 @@ class Checks(string[] args)
         world.Start(world.Mixes[0], 0, "juke", true, length - 14_000);
         See("coffee after this song", 13_000); Ok(world.Playing, "still playing"); Shot("coffee-due");
         Ok(Until(() => !world.Playing, 12_000), "then it stops"); Ok(world.Current == world.Songs[0] && length - world.Position is >= 0 and < 700, $"at the end of the song: {length - world.Position} ms left"); See("back in 5 min"); See("coffee break"); Shot("coffee-break");
-        clock.Restart(); Ok(Until(() => world.Playing, 5000) && clock.ElapsedMilliseconds is > 1800 and < 4200, $"goes on by itself after {clock.ElapsedMilliseconds} ms"); See("coffee in 2"); Ok(Until(() => world.Current == world.Songs[1], 3000), "with the next song"); Never("back in", "after the break");
+        See("break is over", 5000); Shot("coffee-over"); Thread.Sleep(1500); Ok(!world.Playing, "nothing plays by itself"); Key(" ", 200); Ok(world.Playing, "until Space"); See("coffee in 2"); Ok(Until(() => world.Current == world.Songs[1], 3000), "with the next song"); Never("break is over", "after the break");
         CoffeeRow(); Key(LeftKey, 100); See("/set coffee break off"); Kept("\"Coffee\": 0", "off"); Never("coffee in", "without the setting");
     }
 
@@ -593,7 +634,7 @@ class Checks(string[] args)
         // Play in the break: a new round. Next as well, and so does the phone.
         Key(" ", 200); Ok(world.Playing, "plays on"); See("coffee in 25 min"); Never("back in", "after Space"); Thread.Sleep(3500); Ok(world.Playing, "and nothing stops it");
         // In the small window the last line says it.
-        Due(2000); term.Resize(52, 9); See("Space play   back in"); Shot("coffee-small"); Never("N next", "in the break"); term.Resize(124, 36); Ok(Until(() => world.Playing, 5000), "on again");
+        Due(2000); term.Resize(52, 9); See("Space play   back in"); Shot("coffee-small"); Never("N next", "in the break"); See("Space play   break is over", 5000); term.Resize(124, 36); Key(" ", 200); Ok(world.Playing, "on again");
         // The phone took the music in the break: it is left alone.
         Due(1500); See("back in"); world.GiveTo("phone"); world.Playing = true; Thread.Sleep(4500); Ok(world.Active == "phone" && world.Playing, "the phone keeps its music"); Never("coffee in", "on another device"); Never("back in", "on another device");
     }
@@ -641,6 +682,59 @@ class Checks(string[] args)
         At("8", "nightdrive"); Thread.Sleep(5500); Shot("hours-morning-van");
         At("9", "sunrise"); See("Paused, from", 9000); Thread.Sleep(1500); Never("good morning", "at nine");
         seen = Yawns(9000, "hours-day"); Ok(seen.Count == 0, $"by day nobody yawns: {string.Join(" ", seen)} ms");
+    }
+
+    // An old juke and a newer one, each a single file as the install line brings it. The old one stands in a folder of its own.
+    string One(string number) => Path.Combine(Root, "tests", "e2e", "bin", "one", number, Name);
+    void PutOldOne()
+    {
+        (app, version) = (Path.Combine(folder, "app", Name), "0.0.1");
+        Directory.CreateDirectory(Path.Combine(folder, "app")); File.Copy(One(version), app);
+        Environment.SetEnvironmentVariable("JUKE_RELEASES", $"http://127.0.0.1:{world.Port}/latest");
+        world.Latest = "9.9.9"; Release(File.ReadAllBytes(One("9.9.9")));
+    }
+
+    void Release(byte[] juke)
+    {
+        var made = new MemoryStream();
+        if (Windows) { using var zip = new System.IO.Compression.ZipArchive(made, System.IO.Compression.ZipArchiveMode.Create, true); using var to = zip.CreateEntry("juke/app/juke.exe").Open(); to.Write(juke); }
+        else
+        {
+            using var zip = new System.IO.Compression.GZipStream(made, System.IO.Compression.CompressionLevel.Fastest, true); using var tar = new System.Formats.Tar.TarWriter(zip);
+            tar.WriteEntry(new System.Formats.Tar.PaxTarEntry(System.Formats.Tar.TarEntryType.RegularFile, "juke") { DataStream = new MemoryStream(juke) });
+        }
+        (world.Newer, world.Digest) = (made.ToArray(), Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(made.ToArray())).ToLowerInvariant());
+    }
+
+    // A newer juke: it says so once, U gets it, and whatever goes wrong the old one is there again.
+    void Renew()
+    {
+        const string news = "juke 9.9.9 is out. Press U to update.";
+        bool Is(string number) => File.ReadAllBytes(app).AsSpan().SequenceEqual(File.ReadAllBytes(One(number)));
+        void Again() { Key("q"); Ok(Until(() => term.App.HasExited), "Q closes it"); term.Dispose(); world.DropLines(); Open(); See("UP NEXT", 12_000); }
+        world.Start(world.Mixes[0], 0, "juke", true, 20_000);
+        See(news, 5000); Shot("update-news"); Ok(world.Asked == 1, "GitHub is asked once"); Ok(Until(() => Saved().Contains("\"Latest\": \"9.9.9\"")), "and remembered");
+        Key("m", 300); Never(news, "over other words"); Key("m", 300); See(news, 5000); Never("Updated to", "in the same juke");
+        Again(); See(news, 5000); Ok(world.Asked == 1, "not asked again on the same day");
+        Again(); See(news, 5000); Key("m", 200); Key("f", 600); Thread.Sleep(2800); See("F goes back"); Never(news, "in the immersive drive"); Key("f", 300); See(news, 4000);
+        Key("\x1b", 300); for (var i = 0; i < 12 && !term.Has("/set updates"); i++) Key(Down, 80); See("Tell me"); Shot("update-settings"); Key(RightKey, 200); See("/set updates off"); Ok(Until(() => Saved().Contains("\"Updates\": false")), "it can be turned off"); Key("\x1b", 200);
+        // Whatever goes wrong, the old one opens again, says why, and the music goes on.
+        world.Start(world.Mixes[0], 1, "juke", true, 30_000); Thread.Sleep(400);
+        void Fails(string why, string what) { Key("u"); See(why, 20_000); Ok(Is("0.0.1"), "the old juke stays: " + what); Ok(Until(() => world.Playing, 6000), "the music goes on: " + what); Ok(Directory.GetFiles(Path.GetDirectoryName(app)!).Length == 1, "nothing is left behind: " + what); Ok(!term.App.HasExited, "it is still open"); }
+        var (good, sum) = (world.Newer, world.Digest);
+        world.Digest = sum.Replace(sum[0], sum[0] == 'a' ? 'b' : 'a'); Fails("The new juke did not arrive whole", "another sum"); Shot("update-broken"); world.Digest = sum;
+        Release([1, 2, 3]); Fails(Windows ? "The new juke could not be saved" : "The new juke", "not a program"); (world.Newer, world.Digest) = (good, sum);
+        Release(File.ReadAllBytes(One("0.0.1"))); Fails("The new juke does not run on this computer", "another number"); (world.Newer, world.Digest) = (good, sum);
+        world.Latest = ""; Fails("GitHub did not answer", "no answer"); world.Latest = "9.9.9";
+        // And now for real.
+        Key("u"); Ok(Until(() => term.Console.Contains("Getting juke 9.9.9 from GitHub") && term.Console.Contains("Done. Opening juke."), 20_000), "says what it does"); See("Updated to 9.9.9.", 20_000); Shot("update-done");
+        Ok(Is("9.9.9"), "the new juke has the place of the old one"); Ok(Until(() => world.Playing, 6000), "the music goes on in the new one"); Ok(Saved().Contains("0123456789abcdef"), "the settings are kept");
+        Never("Press U", "in the newest one"); Key("t", 400); Key("t", 400); Key("t", 400); Key("n", 500); See(world.Current!.Title); Key("q"); Ok(Until(() => term.App.HasExited, 6000), "one Q closes both"); Ok(term.App.ExitCode == 0, "without a complaint " + term.App.ExitCode + term.Console[^Math.Min(1500, term.Console.Length)..]);
+        // Turned off it asks nobody, however long ago it was, until U.
+        var before = world.Asked; term.Dispose(); world.DropLines(); File.WriteAllText(Path.Combine(folder, "data", "settings.json"), System.Text.RegularExpressions.Regex.Replace(Saved(), "\"Asked\": \"[^\"]*\"", "\"Asked\": \"2020-01-01T00:00:00Z\""));
+        Open(); See("UP NEXT", 12_000); Ok(Directory.GetFiles(Path.GetDirectoryName(app)!).Length == 1, "the old file is gone at the next start");
+        Thread.Sleep(800); Ok(world.Asked == before, "off is off");
+        world.Latest = "9.9.8"; Key("u"); See("This is the newest juke"); Ok(world.Asked == before + 1, "U asks"); world.Latest = ""; Key("u"); See("GitHub did not answer");
     }
 
     void Restart()

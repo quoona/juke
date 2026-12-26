@@ -41,12 +41,17 @@ public class World
     public int Volume = 60, Slow = 60, Wait = 3000, Knocks;
     public string Pass = "access"; // Another one makes the old sign-in run out.
     public bool Mute; // Soloist runs and lets juke in, but says nothing.
+    public bool NoCovers;
     public bool TokenDown, Stuck; // Stuck: a download starts and then nothing more comes.
     public int Busy; // How many questions get "too many, wait 2 seconds".
     string refresh = "refresh"; // Only the one handed out last is good.
     public Mix? Context;
     public List<Song> Order = [];
     public byte[] Package = [];
+    // The pretend GitHub: the latest juke, its file and what it says about the file.
+    public string Latest = "", Digest = "";
+    public byte[] Newer = [];
+    public int Asked;
     int own; // How many of them are in the context, Spotify added the rest.
     public List<Song> Hand = [];
     public Song? Current;
@@ -289,8 +294,15 @@ public class World
         const string json = "application/json";
         (int, string, byte[]) Say(int status, object? answer = null) => (status, json, answer == null ? [] : JsonSerializer.SerializeToUtf8Bytes(answer));
         var (path, fields) = (target.Split('?')[0], target.Split('?').Skip(1).SelectMany(q => q.Split('&')).Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1])));
+        if (path.StartsWith("/cover/") && NoCovers) return (500, "text/plain", []);
         if (path.StartsWith("/cover/")) return (200, "image/png", Picture(Convert.ToInt32(path[7..13], 16)));
         if (path == "/soloist") return (200, "application/octet-stream", Package);
+        if (path == "/newer") return (200, "application/octet-stream", Newer);
+        if (path == "/latest")
+        {
+            Asked++;
+            return Latest == "" ? Say(403) : Say(200, new { tag_name = "v" + Latest, assets = new[] { "juke-windows.zip", "juke-mac.tar.gz" }.Select(name => new { name, size = Newer.Length, digest = "sha256:" + Digest, browser_download_url = $"http://127.0.0.1:{Port}/newer" }) });
+        }
         // The page that says INVALID_CLIENT leads nowhere.
         if (path == "/authorize" && fields["client_id"].StartsWith("bad")) return (200, "text/plain", []);
         if (path == "/authorize") return (302, "text/plain", Encoding.UTF8.GetBytes($"{fields["redirect_uri"]}?code=abc&state={Uri.EscapeDataString(fields["state"])}"));

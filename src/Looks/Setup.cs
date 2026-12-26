@@ -62,7 +62,7 @@ public partial class App
     }
 
     static readonly (string Keys, string Words)[] Help = [("Space", "play or pause"), ("N   B", "next, back"), (",   .", "15 seconds back, forward"), ("+   -", "volume"), ("S   R", "shuffle, repeat"), ("L", "like or unlike"),
-        ("A", "add the marked song to the queue"), ("/", "search"), ("← →", "tabs"), ("↑ ↓  PgUp PgDn", "move in the list"), ("Enter", "play or open what is marked"), ("M", "hide or show the crew"), ("Double-click", "one of the crew, for a solo"), ("T", "another look"), ("O", "open this song in Spotify"), ("Esc", "settings"), ("Q", "pause and quit")];
+        ("A", "add the marked song to the queue"), ("/", "search"), ("← →", "tabs"), ("↑ ↓  PgUp PgDn", "move in the list"), ("Enter", "play or open what is marked"), ("F", "immersive: only the night drive"), ("M", "hide or show the crew"), ("Double-click", "one of the crew, for a solo"), ("T", "another look"), ("U", "get the newer juke, if there is one"), ("O", "open this song in Spotify"), ("Esc", "settings"), ("Q", "pause and quit")];
 
     void DrawHelp()
     {
@@ -83,7 +83,7 @@ public partial class App
 
     // ---- setup
 
-    const string Dashboard = "https://developer.spotify.com/dashboard", KeyPage = Dashboard + "/soloist", Redirect = "http://127.0.0.1:8888/callback";
+    const string Terms = "https://github.com/quoona/juke/blob/main/TERMS.md", Dashboard = "https://developer.spotify.com/dashboard", KeyPage = Dashboard + "/soloist", Redirect = "http://127.0.0.1:8888/callback";
     static readonly string Paste = Mac.On ? "Cmd+V" : "Ctrl+V";
     const int KeyRows = 6; // The strip where Soloist asks for its key.
 
@@ -112,7 +112,8 @@ public partial class App
         if (page == 0) WelcomePage(); else if (page == 1) KeyPageOf(room, pasting); else if (page == 2) TapPage(room); else if (page == 3) OfferPage(room); else AppPage(room);
     }
 
-    // The crew waits in the dark. Each thing that is done brings three of them into the light.
+    // The crew waits in the dark, only the toad is up already. It hops at every key, and the others peek.
+    // Each thing that is done brings three of them into the light.
     void Waiting(int page, int done)
     {
         for (var i = 0; i < W; i++) Block(i, 0, 1, i % 6 < 4 ? 3 : 2, Mix(theme.Drape, 0, Fold(i)));
@@ -121,14 +122,22 @@ public partial class App
         for (var who = 0; who < 6; who++)
         {
             var at = x + 11 + who * 15;
-            if (who >= done * 3) { Stamp(Sprites.Bare[who], at - 5, 6, Mix(theme.Bg, theme.Dim, 0.3)); continue; }
+            if (who >= done * 3 && who != Sprites.Coc) { Shadow(Sprites.Bare[who], at - 5); continue; }
+            if (done == 0) for (var y = 4; y < 14; y++) for (var i = -4 - y / 4; i < 4 + y / 4; i++) screen.Glow(at + i, y, theme.Warn, 0.22);
             Block(at - 6, 14, 12, 1, Mix(theme.Bg, theme.Warn, 0.5));
-            Bare(who, at, 14 - Beat(who) % 2);
+            Bare(who, at, 14 - Beat(who) % 2 - Hop(who));
         }
         for (var i = 0; i < 2 && page < 4; i++)
         {
             var words = (i < done ? "✓ " : i + 1 + " ") + Things[i];
             Text(x + 26 + i * 45 - words.Length / 2.0, 8, words, i < done ? theme.Accent : i == page - 1 ? theme.Text : theme.Dim, i == page - 1);
+        }
+
+        void Shadow(string[] rows, int left)
+        {
+            for (var r = 0; r < rows.Length; r++)
+                for (var c = 0; c < rows[r].Length; c++)
+                    if (rows[r][c] != '.') screen.Pixel(left + c, 6 + r, now - pokedAt < 1500 && rows[r][c] == 'K' && r < 7 && rows[r + 1][c] == 'K' ? theme.Text : Mix(theme.Bg, theme.Dim, 0.3));
         }
     }
 
@@ -186,7 +195,8 @@ public partial class App
         Text(left + 19, top + 11, "Spotify Premium", theme.Text);
         Text(left + 19, top + 12, Store.HasSpotify ? "Spotify on this computer, where you are signed in" : "Spotify on your phone, on the same Wi-Fi as this computer", theme.Text);
         Status(("Press Enter to start.", theme.Accent, "juke gets the player from Spotify meanwhile, about 10 MB."));
-        Bar("Enter start    Q quit", false);
+        Text(left, top + 17, "Enter also says yes to juke's terms and privacy. T opens them.", theme.Dim);
+        Bar("Enter start    T terms and privacy    Q quit", false);
     }
 
     void OfferPage(bool room)

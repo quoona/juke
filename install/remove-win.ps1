@@ -6,7 +6,7 @@
     $exe = Join-Path $app 'juke.exe'
     if (Get-Process juke -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -eq $exe }) { Write-Host 'Close juke first.'; return }
     # By name: another program called juke may keep its things in the same folder.
-    foreach ($its in 'app\juke.exe', 'app\juke-player.cmd', 'data\settings.json*', 'data\signin.bin*', 'data\open.lock', 'data\soloist', 'soloist') {
+    foreach ($its in 'app\juke.exe', 'app\new-juke.exe', 'app\*.old', 'app\juke-player.cmd', 'data\settings.json*', 'data\signin.bin*', 'data\open.lock', 'data\soloist', 'soloist') {
         $it = Join-Path $base $its
         if (Test-Path $it) { Remove-Item $it -Recurse -Force }
     }

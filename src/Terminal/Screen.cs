@@ -22,6 +22,9 @@ public class Screen
     // Older versions of the Terminal of macOS only know 256 colours.
     static readonly bool Rich = !Mac.On || Environment.GetEnvironmentVariable("COLORTERM") is "truecolor" or "24bit";
 
+    // The Terminal of macOS leaves a thin line over the upper half block. The lower one says the same with the colours the other way round.
+    static readonly bool Lower = Environment.GetEnvironmentVariable("TERM_PROGRAM") == "Apple_Terminal";
+
     Cell[] back = [], front = [];
     bool[] covered = [];
     List<Picture> pictures = [], shownPictures = [];
@@ -289,6 +292,7 @@ public class Screen
             var cell = back[i];
             front[i] = cell;
             if (cell.Ch == 0) continue;
+            if (Lower && cell.Ch == '▀') cell = cell with { Ch = '▄', Fg = cell.Bg, Bg = cell.Fg };
             if (i != next || i % W == 0) output.Append("\x1b[").Append(i / W + 1).Append(';').Append(i % W + 1).Append('H');
             if (pen == default || pen.Fg != cell.Fg || pen.Bg != cell.Bg || pen.Bold != cell.Bold)
             {

@@ -31,7 +31,7 @@ switch (args.FirstOrDefault())
 }
 
 // In this terminal if there is room, otherwise in a window of its own.
-static int Start(string size, int width, int height)
+int Start(string size, int width, int height)
 {
     using (var only = TakeTurn()) if (only == null) return Busy();
     if (width > 0 && Console.WindowWidth >= width && Console.WindowHeight >= height) return Here();
@@ -41,13 +41,26 @@ static int Start(string size, int width, int height)
     catch (System.ComponentModel.Win32Exception) { return Here(); }
 }
 
-static int Here((int, int, bool)? wish = null)
+int Here((int, int, bool)? wish = null)
 {
-    using var only = TakeTurn();
+    var only = TakeTurn();
     if (only == null) return Busy();
-    // Signed out from the settings it is as new, and starts over.
-    while (new App { Wish = wish }.Run()) Forget();
-    return 0;
+    Update.Tidy();
+    var (told, play) = ("", Environment.GetEnvironmentVariable("JUKE_PLAY") != null);
+    while (true)
+    {
+        var app = new App { Wish = wish, Told = told, PlayOn = play };
+        // Signed out from the settings it is as new, and starts over.
+        if (app.Run()) { Forget(); (told, play) = ("", false); continue; }
+        if (!app.Renew) { only.Dispose(); return 0; }
+        // Whatever goes wrong here, this juke opens again and says what it was.
+        (told, play) = (Update.Get() ?? "", app.PlayOn);
+        if (told != "") continue;
+        only.Dispose();
+        if (Update.Open(args, play) is { } code) return code;
+        told = "The new juke did not open, this is the old one";
+        if ((only = TakeTurn()) == null) return Busy();
+    }
 }
 
 static void Forget()

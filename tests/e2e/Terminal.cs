@@ -18,6 +18,7 @@ public sealed class Terminal : IDisposable
     bool bold;
     public int W, H, Images;
     public long Received;
+    public bool Lower; // It drew with the lower half block.
     public readonly List<string> Titles = [];
     public readonly Process App;
     readonly nint console;
@@ -63,7 +64,8 @@ public sealed class Terminal : IDisposable
             return;
         }
         var name = $"jukecheck-{Environment.ProcessId}-{Environment.TickCount64}";
-        var screen = new System.IO.Pipes.NamedPipeServerStream(name, System.IO.Pipes.PipeDirection.In, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.None, 65536, 65536);
+        // Two ends: after an update the newer juke draws in the same window while the old one waits.
+        var screens = new[] { 1, 2 }.Select(_ => new System.IO.Pipes.NamedPipeServerStream(name, System.IO.Pipes.PipeDirection.In, 2, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.None, 65536, 65536)).ToArray();
         Environment.SetEnvironmentVariable("JUKE_SCREEN", @"\\.\pipe\" + name);
         CreatePipe(out var inRead, out var inWrite, 0, 0);
         CreatePipe(out var outRead, out var outWrite, 0, 0);
@@ -86,9 +88,9 @@ public sealed class Terminal : IDisposable
             var buffer = new byte[65536];
             try { while (output.Read(buffer) is > 0 and var got) lock (gate) console2.Append(Encoding.UTF8.GetString(buffer, 0, got)); } catch (IOException) { }
         }) { IsBackground = true }.Start();
-        new Thread(() =>
+        foreach (var screen in screens) new Thread(() =>
         {
-            var (buffer, text) = (new byte[65536], new char[65536]);
+            var (buffer, text, utf8) = (new byte[65536], new char[65536], Encoding.UTF8.GetDecoder());
             try
             {
                 screen.WaitForConnection();
@@ -205,7 +207,9 @@ public sealed class Terminal : IDisposable
         if (rune.Value < 32) return;
         if (Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.NonSpacingMark) { if (x > 0) cells[y * W + x - 1].Ch += rune; return; }
         if (x >= W) { x = 0; y = Math.Min(H - 1, y + 1); }
-        cells[y * W + x] = new Cell(rune.ToString(), fg, bg, bold, null);
+        // The lower half block with the colours the other way round is the same picture.
+        if (rune.Value == '▄') Lower = true;
+        cells[y * W + x] = rune.Value == '▄' ? new Cell("▀", bg, fg, bold, null) : new Cell(rune.ToString(), fg, bg, bold, null);
         x++;
         if (rune.Value is >= 0x1100 and <= 0x115f or >= 0x2e80 and <= 0xa4cf or >= 0xac00 and <= 0xd7a3 or >= 0xff00 and <= 0xff60 or >= 0x1f300 and <= 0x1f9ff or 0x2b50 && x < W) { cells[y * W + x] = new Cell("", fg, bg, bold, null); x++; }
     }

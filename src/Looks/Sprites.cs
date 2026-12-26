@@ -84,6 +84,22 @@ public static class Sprites
     public static readonly string[] WordSmall = ["001 00000 1000 00000", "000 00000 1000 00000", "001 10001 1001 01110", "001 10001 1010 10001", "001 10001 1100 11111", "001 10001 1010 10000", "001 01111 1001 01111", "110 00000 0000 00000"];
     public static readonly string[] WordCaps = ["0011 1001 1001 1111", "0001 1001 1010 1000", "0001 1001 1100 1110", "1001 1001 1010 1000", "0110 0110 1001 1111"];
 
+    // The civet keeps the coffee cart in the night drive. It is not in the band. A is its apron, Tail and Cup are what only one side has.
+    public static readonly string[] Civet = [.. new[] { ".SS...", ".SSBLL", ".BBBLL", ".BSSBL", ".SKSBL", ".SKSBB", ".LLSSR", "..LLLL", "..BAAA", ".BBAAA", ".BBAAA", "..BAAA", "...S.." }.Select(Whole)];
+    public static readonly string[] Tail = [".SS...", "SS....", "LL....", "SS....", "LLL...", ".SSSSS"], Cup = ["PPP..", "TTTTT", "TTT.T", "TTTT."];
+    public static int CivetPaint(char letter) => letter switch { 'B' => 0xcdbba6, 'S' => 0x6b5146, 'L' => 0xfaf1e2, 'R' => 0xe58a7a, 'K' => 0x15110e, 'A' => 0x2f7f78, 'T' => 0xf1e4cb, _ => 0x6a3b22 };
+
+    // The crew as constellations, for the immersive drive: the stars from the first to the last, the eyes, and what comes at the very end.
+    public static readonly (int Width, int[] Stars, int[] Eyes, int[] More)[] Signs =
+    [
+        (30, [0, 8, 4, 5, 5, 1, 8, 3, 10, 0, 12, 4, 13, 9, 20, 11, 25, 3, 29, 5, 27, 14, 21, 18, 13, 18, 7, 14, 4, 9, 0, 8], [7, 6], [15, 18, 15, 21, 13, 21]),
+        (30, [8, 2, 15, 1, 22, 2, 26, 4, 29, 10, 28, 17, 24, 14, 22, 9, 21, 16, 17, 20, 13, 20, 9, 16, 8, 9, 6, 14, 2, 17, 1, 10, 4, 4, 8, 2], [11, 9, 19, 9], [13, 13, 17, 13, 15, 15, 13, 13]),
+        (26, [1, 8, 3, 0, 9, 5, 17, 5, 23, 0, 25, 8, 24, 15, 18, 21, 8, 21, 2, 15, 1, 8], [8, 11, 18, 11], [11, 16, 13, 17, 15, 16]),
+        (32, [0, 10, 1, 5, 6, 2, 8, 0, 11, 1, 12, 4, 20, 2, 28, 4, 31, 9, 31, 16, 29, 21, 25, 21, 24, 16, 14, 16, 13, 21, 9, 21, 8, 15, 3, 14, 0, 10], [6, 6], [1, 11, 4, 11]),
+        (32, [1, 12, 4, 7, 5, 2, 9, 1, 12, 5, 20, 5, 23, 1, 27, 2, 28, 7, 31, 12, 29, 18, 22, 21, 10, 21, 3, 18, 1, 12], [8, 5, 24, 5], [7, 13, 16, 15, 25, 13]),
+        (32, [0, 20, 3, 15, 4, 8, 8, 3, 14, 1, 24, 2, 30, 6, 32, 12, 31, 21, 26, 21, 25, 15, 17, 15, 16, 21, 11, 21, 10, 14, 7, 12, 5, 19, 0, 20], [8, 7], [13, 3, 17, 9, 12, 11]),
+    ];
+
     static string Whole(string half) => half + new string([.. half.Reverse()]);
 
     static string WithCoffee(char[] row, string cup)

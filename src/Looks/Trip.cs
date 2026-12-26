@@ -13,7 +13,7 @@ public partial class App
         var (far, mid, near) = ((int)Math.Floor(d * 0.2), (int)Math.Floor(d * 0.5), (int)Math.Floor(d));
         for (var i = 0; i < 4; i++) Block(0, new[] { 0, 6, 11, 15 }[i], w, new[] { 6, 5, 4, 6 }[i], NightSky[i]);
         for (var i = 0; i < 32; i++) if ((Tick(900) + i) % 7 != 0) P((int)(Hash(i) * w), (int)(Hash(i + 90) * 12), 1, i % 8 != 0 ? 0x3d4780 : 0xa9b0dc);
-        var mx = w - 24;
+        var mx = immersed && Low ? 5 : w - 24;
         for (var j = -4; j <= 4; j++) for (var i = -4; i <= 4; i++) if (i * i + j * j < 19 && (i - 2) * (i - 2) + (j + 1) * (j + 1) > 11) P(mx + i, 6 + j, 1, Moon);
         for (var x = 0; x < w; x++)
         {
@@ -145,18 +145,22 @@ public partial class App
         }
     }
 
-    // A coffee cart by the road when the music stops. The cat runs it, the dog is the first customer.
+    // A coffee cart by the road when the music stops. A civet keeps it, and waves at whoever pulls up.
     void Stall(int x)
     {
-        for (var i = 0; i < 18; i++) Block(x + i, 14, 1, 3 - (i % 6 < 3 ? 0 : 1), i % 6 < 3 ? 0xd9564b : 0xf1e4cb);
-        Block(x + 1, 16, 1, 9, 0x8a5730); Block(x + 16, 16, 1, 9, 0x8a5730); Block(x + 2, 17, 14, 7, 0x3a2c3c); Block(x + 13, 17, 1, 1, 0xfff1b8);
-        Head(Sprites.Muop, x + 3, 18, Asleep ? 1 : 0);
-        if (Asleep) Zzz(x + 12, 12, 2);
-        crewSpots.Add(new Seat(Sprites.Muop, x, 8, 18, 4));
-        Block(x, 24, 18, 1, 0xf1e4cb); Block(x, 25, 18, 5, 0x2f7f78); Block(x + 13, 22, 3, 2, 0xc9cff0); Block(x + 14, 21, 1, 1, 0xc9cff0);
-        Text(x + 6, 13, Asleep ? "closed" : "coffee", 0xf1ecdf, true);
-        foreach (var wx in new[] { x + 2, x + 13 }) { Block(wx, 30, 3, 3, 0x0b0e22); Block(wx + 1, 31, 1, 1, 0x8f96c8); }
-        Member(Sprites.Vang, x + 27, 33);
+        var (cart, me, waves) = (x + 18, x + 5, now - stopped < 4200 && !settings.Calm);
+        Block(cart + 1, 13, 1, 12, 0x8a5730); Block(cart + 16, 13, 1, 12, 0x8a5730); Block(cart + 2, 14, 14, 10, Asleep ? 0x3a2c3c : 0x6a4a38); Block(cart + 8, 15, 2, 2, Asleep ? 0x6b6470 : 0xfff1b8);
+        Block(cart + 3, 19, 5, 1, 0x8a5730); Block(cart + 3, 17, 2, 2, 0xf1e4cb); Block(cart + 6, 17, 2, 2, 0xd9564b); Block(cart + 11, 20, 4, 4, 0xc9cff0); Block(cart + 12, 19, 2, 1, 0xc9cff0);
+        for (var i = 0; i < 18; i++) Block(cart + i, 11, 1, 3 - (i % 6 < 3 ? 0 : 1), i % 6 < 3 ? 0xd9564b : 0xf1e4cb);
+        Block(cart, 24, 18, 1, 0xf1e4cb); Block(cart, 25, 18, 5, 0x2f7f78);
+        foreach (var wx in new[] { cart + 2, cart + 13 }) { Block(wx, 30, 3, 3, 0x0b0e22); Block(wx + 1, 31, 1, 1, 0x8f96c8); }
+        Stamp(Sprites.Tail, me - 5, 25, Sprites.CivetPaint);
+        Stamp(Sprites.Civet, me, 20, ch => Sprites.CivetPaint(ch == 'K' && (Asleep || now % 3300 < Wink) ? 'B' : ch));
+        Block(me + 11, 29, 2, 2, Sprites.CivetPaint('B'));
+        Stamp(Sprites.Cup, me + 13, 27, Sprites.CivetPaint);
+        if (Asleep) { Zzz(me + 11, 18, 2); return; }
+        for (var i = 0; i < 2; i++) if ((Tick(500) + i) % 3 != 0) Block(me + 13 + i * 2, 25 - (Tick(500) + i) % 2, 1, 1, 0xb9b4a8);
+        if (waves) { var up = Tick(180) % 2; Block(me - 1, 27 + up, 2, 2, Sprites.CivetPaint('B')); Block(me - 2 - up, 25 + up, 2, 2, Sprites.CivetPaint('B')); }
     }
 
     // Out of signal: whoever fits behind the van pushes, the others pull it by a rope.
@@ -215,35 +219,158 @@ public partial class App
         Block(x + 1, py, w - 2, h * 2, Edge); Block(x, py + 1, w, h * 2 - 2, Edge); Block(x + 1, py + 1, w - 2, h * 2 - 2, Paper);
     }
 
+    // The road with the van on it, and the coffee cart if there is one. The kerb is the progress bar, up to the flag at the end.
+    void Drive(int x, int? cart, int end, bool flag)
+    {
+        var wipe = Math.Clamp((now - arrived) / 800, 0, 1);
+        var edge = R(W * (wentBack ? Ease(wipe) : 1 - Ease(wipe)));
+        Land(music.Track.Place, W, road, Offline ? (x - 42, x + VanLength + 44) : cart is { } at ? (at, at + 36) : null);
+        if (wipe < 1 && before != null)
+        {
+            screen.Clip(wentBack ? edge : 0, 0, wentBack ? W : edge, H * 2);
+            Land(before.Place, W, road);
+            screen.Unclip();
+            if (!immersed) Block(edge, 0, 1, 30, 0xf1ecdf);
+        }
+        if (immersed) DrawSign();
+        Block(0, 30, W, 1, Ahead);
+        Block(0, 30, R(music.Share * end), 1, Glow);
+        if (flag)
+        {
+            Block(end, 15, 1, 15, 0xc9cff0);
+            for (var i = 0; i < 24; i++) Block(end + 1 + i % 6, 15 + i / 6, 1, 1, (i + i / 6) % 2 == 1 ? 0x1d2348 : 0xf1ecdf);
+        }
+        if (cart != null) Stall(cart.Value);
+        // Whoever changes the tape is not in the van.
+        var helper = immersed || SwapT >= Swap ? -1 : wentBack ? Sprites.Muop : Sprites.Vang;
+        Van(x, Offline ? [Sprites.Muop, Sprites.Ga] : [.. Cabin.Where(who => who != helper)], !Still || immersed && Rolling);
+        if (Offline) Push(x);
+    }
+
+    // ---- immersive: the drive fills the window, with only the song in a corner
+
+    bool immersed;
+    Theme looked = Theme.Pandan; // To go back to.
+    double cartAt = Never, immersedAt; // Where the cart stands along the road.
+
+    bool Parked => !music.Playing && !Offline;
+    // In a low window the sign in the sky does not fit over the van, so the van keeps to the left and it stands on the right.
+    bool Low => H < 36;
+    bool Large => W >= 150 && H >= 48;
+    int Strip => Large ? 9 : 6; // The song, in rows.
+    int Up => H - Strip - (Low ? 18 : 19); // How much sky there is over the scene.
+    int Middle => Low ? Math.Min((W - VanLength) / 2, W - 96) : (W - VanLength) / 2;
+    // The van makes room for the cart, which is 36 wide.
+    int Halt => Math.Min(Middle, W - 100);
+    int Stand => Halt + VanLength + 3;
+    double ToCart => cartAt - road - Stand;
+    bool Rolling => Parked && Math.Abs(ToCart) > 0.5;
+
+    void Immerse()
+    {
+        (looked, theme, immersed, immersedAt, menu) = (theme, Theme.Night, true, now, false);
+        Reseat(Never);
+        cartAt = Parked ? road + Stand : Never;
+    }
+
+    void Surface()
+    {
+        (theme, immersed) = (looked, false);
+        Reseat(Never);
+    }
+
+    // When the music stops a cart comes into sight, and the van rolls out until it is there. Later it drives on past it.
+    void RollOut(double step)
+    {
+        if (!Parked) return;
+        if (cartAt - road < -36 || cartAt - road > W + 6) cartAt = road + W + 6;
+        road += ToCart * (1 - Math.Exp(-step / 500));
+    }
+
+    void DrawImmersive()
+    {
+        var up = Up;
+        Block(0, 0, W, up * 2, NightSky[0]);
+        for (var i = 0; i < up * W / 60; i++) if ((Tick(900) + i) % 7 != 0) Block((int)(Hash(i + 200) * W), (int)(Hash(i + 300) * up * 2), 1, 1, i % 8 != 0 ? 0x3d4780 : 0xa9b0dc);
+        Block(0, (up + 17) * 2, W, H * 2, Road);
+        screen.OffsetY = up;
+        var cart = cartAt - road;
+        Drive(R(Middle + (Halt - Middle) * (1 - Math.Clamp(Math.Abs(ToCart) / 40, 0, 1))), !Offline && cart > -36 && cart < W ? R(cart) : null, W, false);
+        HeartAct();
+        screen.OffsetY = 0;
+        for (var i = 0; i < crewSpots.Count; i++) crewSpots[i] = crewSpots[i] with { Y = crewSpots[i].Y + up };
+        SeekBar(0, up + 14, W, 3, 0, W);
+        DrawStrip();
+    }
+
+    // The song goes on, and a line goes on from star to star. At the end one of the crew stands in the sky, and a new song lets a star fall.
+    // It goes by how far the song is, never by its sound.
+    void DrawSign()
+    {
+        if (music.Track == Track.None) return;
+        var (wide, stars, eyes, more) = Sprites.Signs[music.Track.Sign];
+        var (sky, size) = (Up * 2 + 2, Large && Up >= 28 ? 2 : 1);
+        var from = Low ? Middle + VanLength + 2 : 0;
+        var x = from + (W - from - wide * size) / 2;
+        var y = (Low ? 1 : (int)((sky - 22 * size) * 0.42)) - Up * 2;
+        var (part, last) = (Math.Clamp(music.Share / 0.93, 0, 1), stars.Length / 2 - 1);
+        var whole = part >= 1;
+        void Line(int[] at, int i, double much, int color)
+        {
+            var (x0, y0, x1, y1) = (at[i * 2] * size, at[i * 2 + 1] * size, at[i * 2 + 2] * size, at[i * 2 + 3] * size);
+            var n = Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0));
+            for (var k = 0; k <= n * much; k++) screen.Pixel(x + R(x0 + (x1 - x0) * k / (double)n), y + R(y0 + (y1 - y0) * k / (double)n), color);
+        }
+        void Star(int[] at, int i, bool lit)
+        {
+            var (sx, sy) = (x + at[i * 2] * size, y + at[i * 2 + 1] * size);
+            screen.Pixel(sx, sy, lit ? 0xfff6d8 : 0x8c97d0);
+            if (lit) foreach (var (a, b) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) }) screen.Glow(sx + a, sy + b, 0xfff1c0, size > 1 ? 0.55 : 0.32);
+        }
+        for (var i = 0; i < last && part * last > i; i++) Line(stars, i, Math.Min(1, part * last - i), whole ? 0x7d89cc : 0x55619f);
+        if (whole) for (var i = 0; i < more.Length / 2 - 1; i++) Line(more, i, 1, 0x55619f);
+        for (var i = 0; i < last; i++) Star(stars, i, part > 0 && part * last >= i);
+        for (var i = 0; i < eyes.Length / 2; i++) Star(eyes, i, whole);
+
+        var t = (now - arrived) / 1100;
+        if (settings.Calm || t is < 0 or > 1) return;
+        var (fx, fy) = (W * (0.2 + Hash(arrived) * 0.35 + t * 0.26), sky * (0.08 + Hash(arrived + 5) * 0.2 + t * 0.42) - Up * 2);
+        for (var i = 0; i < 14; i++) for (var k = 0; k < 2; k++) screen.Glow(R(fx - i * 1.7) + k, R(fy - i * 0.8), 0xf1ecdf, (1 - i / 14.0) * Math.Sin(t * Math.PI));
+    }
+
+    // The song on one slim strip. In a large window its name is written large, to be read from across the room.
+    void DrawStrip()
+    {
+        var (y, track, bad, right) = (H - Strip - 1, music.Track, Trouble(), W - 3);
+        var x = 3 + Strip * 2 + (Large ? 6 : 3);
+        CoverArt(3, y, Strip * 2);
+        var next = music.Repeat != "track" && music.Queue.Count > 0 ? "next  " + Cut(music.Queue[0].Track.Title, Large ? 40 : 24) : "";
+        Right(right, y + 1, $"{Clock(music.Position)} / {Clock(track.Ms)}", theme.Text);
+        Right(right, y + 2, next, theme.Dim);
+        var room = right - x - Math.Max(14, Screen.Width(next)) - 3;
+        var row = y + 1;
+        if (Large && Letters.Of(track.Title) is { } big && big.Width <= room)
+        {
+            foreach (var (i, j) in big.On) screen.Pixel(x + i, y * 2 + 3 + j, theme.Text);
+            row = y + 5;
+        }
+        else Text(x, Large ? ++row : row, Cut(track.Title, room), theme.Text, true);
+        Text(x, row + 1, Cut(track.Artist, room), theme.Dim);
+        Mark(x + (Screen.Takes == Screen.Art.None ? 7 : Cover.MarkColumns), Math.Min(row + 3, H - 3), 0, Road);
+        if (bad != null) { var help = Cut(bad.Help, W / 2); Right(right, y + 4, help, theme.Text); Right(right - Screen.Width(help) - 2, y + 4, bad.What, theme.Alert); }
+        if (NoticeWidth > 0) Right(right, y + 5, Cut(notice, W / 2), Glow);
+        else if (now - immersedAt < 6000) Right(right, y + 5, "F goes back", theme.Dim);
+        else if (bad == null) Right(right, y + 5, CoffeeWords, Resting ? theme.Text : theme.Dim);
+    }
+
     void DrawTrip(double rise = 1, double drive = 1)
     {
         var (bar, drop, track) = (Crew ? 17 : 3, R((1 - rise) * 20), music.Track);
         if (Crew)
         {
             var x = R(1 + Math.Clamp(shown, 0, 1) * drive * (W - VanLength - 11)) + (Offline && Tick(260) % 4 == 0 ? 1 : 0);
-            var (wipe, parked) = (Math.Clamp((now - arrived) / 800, 0, 1), !music.Playing && !Offline);
-            var edge = R(W * (wentBack ? Ease(wipe) : 1 - Ease(wipe)));
-            var at = shown < 0.5 ? x + VanLength + 3 : x - 38;
-            Land(track.Place, W, road, Offline ? (x - 42, x + VanLength + 44) : parked ? (at, at + 36) : null);
-            if (wipe < 1 && before != null)
-            {
-                screen.Clip(wentBack ? edge : 0, 0, wentBack ? W : edge, H * 2);
-                Land(before.Place, W, road);
-                screen.Unclip();
-                Block(edge, 0, 1, 30, 0xf1ecdf);
-            }
-            // The kerb is the progress bar, the van drives along it to the flag.
-            Block(0, 30, W, 1, Ahead);
-            Block(0, 30, R(music.Share * (W - 9)), 1, Glow);
-            if (!parked || at + 36 < W - 10)
-            {
-                Block(W - 9, 15, 1, 15, 0xc9cff0);
-                for (var i = 0; i < 24; i++) Block(W - 8 + i % 6, 15 + i / 6, 1, 1, (i + i / 6) % 2 == 1 ? 0x1d2348 : 0xf1ecdf);
-            }
-            if (parked) Stall(at);
-            var helper = SwapT < Swap ? wentBack ? Sprites.Muop : Sprites.Vang : -1;
-            Van(x, Offline ? [Sprites.Muop, Sprites.Ga] : parked ? [Sprites.Coc, Sprites.Bara, Sprites.Don, Sprites.Ga] : [.. Cabin.Where(who => who != helper)], !Still);
-            if (Offline) Push(x);
+            int? cart = Parked ? shown < 0.5 ? x + VanLength + 3 : x - 38 : null;
+            Drive(x, cart, W - 9, cart is not { } at || at + 36 < W - 10);
             SeekBar(0, 14, W, 3, 0, W - 9);
         }
         else

@@ -5,8 +5,8 @@ public record Track(string Uri, string Title, string Artist, string Album, strin
     public string Id => Uri[(Uri.LastIndexOf(':') + 1)..];
     // Every album gets one of the four roads of the night drive, always the same one.
     public int Place { get; } = Math.Abs(Hash(AlbumUri + Album)) % 4;
-    // The sleeve juke draws for it where the terminal takes no pictures: one of the crew on one of four grounds.
-    public int Sleeve { get; } = Hash(AlbumUri + Album) / 31 % 24;
+    // And every song has one of the crew as its sign in the sky.
+    public int Sign { get; } = (int)((uint)Hash(Uri) * 2654435761 >> 20) % 6;
     public int Tone { get; } = Tones[Math.Abs(Hash(AlbumUri + Album) / 7) % Tones.Length];
 
     static readonly int[] Tones = [0x6fae6a, 0xe8953f, 0x7f9fc0, 0xc98a5a, 0xd9574a, 0x9a86c4, 0xd95f9b];

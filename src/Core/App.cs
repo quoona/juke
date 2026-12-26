@@ -80,25 +80,35 @@ public partial class App
     // ---- state in words
 
     bool Roomy => W >= 96 && H >= 30;
-    bool Crew => settings.Crew && W >= 110 && H >= (Night ? 36 : 33);
+    bool Crew => immersed || settings.Crew && W >= 110 && H >= (Night ? 36 : 33);
     // Without a connection it has nothing to say, and that is not its fault.
     bool PlayerDown => elsewhere == null && soloist.Health is not (Health.Starting or Health.Ready) && !(netDown && soloist.Health == Health.Silent);
     // No connection only stops the show when it stops the sound.
     bool Offline => scene == Scene.Main && (PlayerDown || netDown && (!soloist.Here || waitingSince != Never && now - waitingSince > 1500));
     bool Still => !music.Playing || Offline;
-    bool Asleep => !music.Playing && !Offline && !Resting && now - stopped > Doze;
+    bool Asleep => !music.Playing && !Offline && now - stopped - (Resting ? BreakLength : 0) > Doze;
     bool Looking => tab == 3 && query.Trim() != "" && results == null;
     // The player makes the music by itself. Only the lists, search, likes and other devices need the user's own app at Spotify, and that can wait.
     bool NoApp => settings.ClientId == "";
     bool SignedOut => !NoApp && !spotify.SignedIn;
     bool Setup => scene is Scene.Welcome or Scene.Login or Scene.Player or Scene.Offer;
     bool Sound => soloist.Here && music.Playing && !music.Waiting;
-    int NoticeWidth => now - noticeAt < 2500 ? Screen.Width(notice) : 0;
+    int NoticeWidth => now - noticeAt < noticeTime || notice != "" && notice == Why ? Screen.Width(notice) : 0;
+    // The last thing a stopped player complained about. It stays in the bottom line until it runs again.
+    string Why => PlayerDown && soloist.Health == Health.Stopped ? soloist.LastWords.Split('\n').LastOrDefault(line => line.Contains("error", StringComparison.OrdinalIgnoreCase))?.Tidy() ?? "" : "";
     string DeviceWords => elsewhere?.Name ?? "this " + Store.Computer;
     string FromName => music.ContextName != "" ? music.ContextName : music.Track.Album != "" ? music.Track.Album : "Spotify";
     bool IsCurrent(Device d) => elsewhere != null ? d.Id == elsewhere.Id : d.Name == Soloist.DeviceName && soloist.Here;
 
-    void Say(string words) => (notice, noticeAt) = (words, now);
+    void Say(string words, double time = 2500)
+    {
+        // What stays longer comes back when something else had to be said in between.
+        if (noticeTime > 2500 && now - noticeAt < 6000 && notice != words) tell.Insert(0, notice);
+        (notice, noticeAt, noticeTime) = (words, now, time);
+    }
+
+    readonly List<string> tell = []; // Said for ten seconds each, once there is a line for it.
+    double noticeTime = 2500;
 
     // What the top line says when something is wrong, and the one key that helps.
     Bad? Trouble()
@@ -129,9 +139,11 @@ public partial class App
     {
         Listen();
         scene = !settings.PlayerReady ? Scene.Welcome : SignedOut ? Scene.Login : settings.Look == "" ? Scene.Pick : Scene.Open;
-        if (scene == Scene.Open && Store.Age >= 90 && DateTime.UtcNow - settings.AgeSaid > TimeSpan.FromDays(7)) age = Store.Age;
+        // When GitHub was asked lately, it is known whether there is a newer one.
+        if (scene == Scene.Open && Store.Age >= 90 && DateTime.UtcNow - settings.Asked > TimeSpan.FromDays(30) && DateTime.UtcNow - settings.AgeSaid > TimeSpan.FromDays(7)) age = Store.Age;
         soloist.KeepTrying = Setup;
-        startPlay = settings.PlayAtStart && scene == Scene.Open;
+        startPlay = (settings.PlayAtStart || PlayOn) && scene == Scene.Open;
+        News();
         sample.Position = 60_000;
         sample.Play(true);
         _ = Task.Run(soloist.RunAsync);
@@ -178,6 +190,8 @@ public partial class App
     }
 
     public (int W, int H, bool Exactly)? Wish;
+    public string Told = ""; // What there is to say at the start.
+    public bool PlayOn, Renew; // Renew: closed to get the newer juke.
 
     Screen.Input? held;
 
@@ -204,6 +218,44 @@ public partial class App
         return Offline ? 80 : music.Playing ? Night ? 90 : 75 : Asleep ? 350 : (int)Math.Clamp(NextWink + 1, 15, 200);
     }
 
+    // ---- a newer juke
+
+    void News()
+    {
+        var known = settings.Ran == Store.Version;
+        settings.Ran = Store.Version;
+        if (scene != Scene.Open) return;
+        if (Told != "") tell.Add(Told);
+        // What is best in this one, for whoever comes from an older one.
+        else if (!known) tell.Add($"Updated to {Store.Version}." + (Store.Version == "0.6.0" ? " F opens immersive mode." : ""));
+        if (!Update.Here || !settings.Updates) return;
+        if (DateTime.UtcNow - settings.Asked > TimeSpan.FromDays(1)) LookForNewer(false);
+        else if (Update.IsNewer(settings.Latest)) tell.Add(NewerWords);
+    }
+
+    string NewerWords => $"juke {settings.Latest} is out. Press U to update.";
+
+    // By itself at most once a day, and then it says nothing when there is nothing new.
+    void LookForNewer(bool asked) => Task.Run(async () =>
+    {
+        var latest = await Update.Ask();
+        Post(() =>
+        {
+            if (latest == null) { if (asked) Say("GitHub did not answer"); return; }
+            (settings.Asked, settings.Latest) = (DateTime.UtcNow, latest);
+            Remember();
+            if (Update.IsNewer(latest)) tell.Add(NewerWords); else if (asked) Say("This is the newest juke");
+        });
+    });
+
+    void GetNewer()
+    {
+        if (!Update.Here) return;
+        if (!Update.IsNewer(settings.Latest)) { Say("Looking for a newer juke"); LookForNewer(true); return; }
+        (PlayOn, Renew) = (soloist.Here && music.Playing, true);
+        Leave();
+    }
+
     double last;
 
     void Advance()
@@ -216,12 +268,13 @@ public partial class App
         if (scene is Scene.Main or Scene.Pick)
         {
             Keep();
-            if (!Still) road += step * 0.011;
+            if (tell.Count > 0 && scene == Scene.Main && !immersed && !help && now - noticeAt > noticeTime) { var words = tell[0]; tell.RemoveAt(0); Say(words, 10_000); }
+            if (!Still) road += step * 0.011; else if (immersed) RollOut(step);
         }
         if (Offline != wasOffline)
         {
             wasOffline = Offline;
-            if (wasOffline) offAt = now;
+            if (wasOffline) { offAt = now; if (Why != "") Say(Why); }
             else if (scene == Scene.Main) woke = changed = now;
         }
         // The van and the sun glide to where the song is, so going back is something to see.
@@ -265,6 +318,7 @@ public partial class App
         screen.Begin(theme.Bg);
         spots.Clear();
         crewSpots.Clear();
+        if (immersed && !Roomy) Surface();
         if (scene == Scene.Offer && !SetupFits) Go(Scene.Main);
         if (Setup) DrawSetup();
         else if (!Roomy) { if (scene == Scene.Pick) AfterLook(); if (scene == Scene.Open) Go(Scene.Main); DrawMini(); }
@@ -278,6 +332,7 @@ public partial class App
 
     void DrawMain()
     {
+        if (immersed) { DrawImmersive(); return; }
         if (Night) DrawTrip(); else if (theme == Theme.Pandan) DrawPandan(); else DrawSunrise();
         HeartAct();
     }
@@ -294,6 +349,7 @@ public partial class App
 
     string coverUrl = "";
     byte[]? coverFile;
+    double coverAgain = double.MaxValue; // When to ask for it once more.
     (string Url, int Cells, int Bg) coverKey;
     byte[]? coverCode;
     readonly Dictionary<string, int> tones = [];
@@ -304,13 +360,13 @@ public partial class App
     byte[]? CoverFor(int cells)
     {
         var url = music.Track.CoverUrl;
-        if (url != coverUrl)
+        if (url != coverUrl || now > coverAgain)
         {
-            (coverUrl, coverFile) = (url, null);
-            if (url != "") Ask(() => spotify.Download(url), file => { if (coverUrl == url) coverFile = file; }, _ => tones.TryAdd(url, music.Track.Tone));
+            (coverUrl, coverFile, coverAgain) = (url, null, double.MaxValue);
+            if (url != "") Ask(() => spotify.Download(url), file => { if (coverUrl == url) coverFile = file; }, _ => { tones.TryAdd(url, music.Track.Tone); if (coverUrl == url) coverAgain = now + 8000; });
         }
-        // The sleeve lies on the panel in the night drive, on the bare window in the others.
-        var key = (url, cells, Night ? Paper : theme.Bg);
+        // The cover lies on the panel in the night drive, on the bare window in the others.
+        var key = (url, cells, immersed ? Road : Night ? Paper : theme.Bg);
         if (coverFile != null && key != coverKey)
         {
             (coverKey, coverCode) = (key, null);

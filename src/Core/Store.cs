@@ -26,6 +26,10 @@ public class Settings
     public bool PlayAtStart { get; set; }
     public string Loudness { get; set; } = ""; // Empty: never chosen here.
     public int Coffee { get; set; } // Minutes of music before a break, 0 for none.
+    public bool Updates { get; set; } = true; // Whether juke looks for a newer one by itself.
+    public DateTime Asked { get; set; } // When GitHub last said which one is the latest,
+    public string Latest { get; set; } = ""; // and which that was.
+    public string Ran { get; set; } = ""; // The one that was open last time.
 }
 
 public static class Store
