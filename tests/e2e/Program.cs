@@ -729,7 +729,7 @@ class Checks(string[] args)
         // And now for real.
         Key("u"); Ok(Until(() => term.Console.Contains("Getting juke 9.9.9 from GitHub") && term.Console.Contains("Done. Opening juke."), 20_000), "says what it does"); See("Updated to 9.9.9.", 20_000); Shot("update-done");
         Ok(Is("9.9.9"), "the new juke has the place of the old one"); Ok(Until(() => world.Playing, 6000), "the music goes on in the new one"); Ok(Saved().Contains("0123456789abcdef"), "the settings are kept");
-        Never("Press U", "in the newest one"); Key("t", 400); Key("t", 400); Key("t", 400); Key("n", 500); See(world.Current!.Title); Key("q"); Ok(Until(() => term.App.HasExited, 6000), "one Q closes both"); Ok(term.App.ExitCode == 0, "without a complaint " + term.App.ExitCode + term.Console[^Math.Min(1500, term.Console.Length)..]);
+        Never("Press U", "in the newest one"); Key("t", 400); Key("t", 400); Key("t", 400); Key("n", 500); See(world.Current!.Title); Key("q"); Ok(Until(() => term.App.HasExited, 6000), "one Q closes both"); if (Windows) Ok(term.App.ExitCode == 0, "without a complaint"); // A Mac tells that only to who started it.
         // Turned off it asks nobody, however long ago it was, until U.
         var before = world.Asked; term.Dispose(); world.DropLines(); File.WriteAllText(Path.Combine(folder, "data", "settings.json"), System.Text.RegularExpressions.Regex.Replace(Saved(), "\"Asked\": \"[^\"]*\"", "\"Asked\": \"2020-01-01T00:00:00Z\""));
         Open(); See("UP NEXT", 12_000); Ok(Directory.GetFiles(Path.GetDirectoryName(app)!).Length == 1, "the old file is gone at the next start");
